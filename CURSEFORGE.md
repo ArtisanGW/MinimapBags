@@ -1,7 +1,17 @@
-**Summary:** Groups the addon buttons around the minimap into bags you name, such as one for auction house addons and one for quality of life.
-**Categories:** Minimap, Miscellaneous
+# Summary
 
-## Description
+Groups the addon buttons around the minimap into bags you name, such as one for auction house addons and one for quality of life.
+
+# Categories
+
+- Minimap
+- Miscellaneous
+
+# License
+
+All Rights Reserved
+
+# Description
 
 Too many addon buttons around the minimap? Put them in bags. Each bag is a button on the edge of the map; click it to open a panel with its addons' buttons, which work as before.
 
