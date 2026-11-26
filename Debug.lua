@@ -8,7 +8,7 @@
 -- goes back where its setting says. A hidden interface (Alt-Z) shows for the
 -- screenshot and hides again. The findings are in MinimapBagsDebugDB.check.
 local _, addon = ...
-local Debug = { SECONDS_AFTER_LOGIN = 3, SECONDS_BEFORE_CHECK = 5, SECONDS_PER_STEP = 1, RUN_ID = 2 }
+local Debug = { SECONDS_AFTER_LOGIN = 3, SECONDS_BEFORE_CHECK = 5, SECONDS_PER_STEP = 1, RUN_ID = 4 }
 addon.Debug = Debug
 
 local function say(text) print("|cff88ccffmbag debug|r " .. text) end
@@ -59,6 +59,10 @@ local function describeInBag(button, bag)
     return {
         inPanel = button:GetParent() == bag.panel,
         visible = button:IsVisible(),
+        alpha = math.floor(button:GetAlpha() * 100 + 0.5) / 100,
+        effectiveAlpha = math.floor(button:GetEffectiveAlpha() * 100 + 0.5) / 100,
+        strata = button:GetFrameStrata(),
+        level = button:GetFrameLevel(),
         fromPanelLeft = buttonX and math.floor(buttonX - panelLeft + 0.5),
         fromPanelTop = buttonY and math.floor(panelTop - buttonY + 0.5),
     }
@@ -73,7 +77,12 @@ local function finishCheck(check, bag)
         for name in pairs(addon.Scan.found) do settings.buttonBags[name] = check.settingsBefore[name] end
         addon.Apply()
         check.parentsAfter = {}
-        for name, button in pairs(addon.Scan.found) do check.parentsAfter[name] = button:GetParent():GetName() end
+        check.afterOnMap = {}
+        for name, button in pairs(addon.Scan.found) do
+            check.parentsAfter[name] = button:GetParent():GetName()
+            check.afterOnMap[name] = { strata = button:GetFrameStrata(), level = button:GetFrameLevel(),
+                fixedStrata = button:HasFixedFrameStrata(), fixedLevel = button:HasFixedFrameLevel() }
+        end
         if check.interfaceWasHidden then SetUIVisibility(false) end
         MinimapBagsDebugDB.check = check
         MinimapBagsDebugDB.checkRunId = Debug.RUN_ID
@@ -87,7 +96,10 @@ function Debug.RunCheck()
     local check = { settingsBefore = {}, buttons = {}, optionsRegistered = addon.SettingsPage.category ~= nil,
         interfaceWasHidden = not UIParent:IsShown() }
     if check.interfaceWasHidden then SetUIVisibility(true) end
-    for name in pairs(addon.Scan.found) do
+    check.onMap = {}
+    for name, button in pairs(addon.Scan.found) do
+        check.onMap[name] = { strata = button:GetFrameStrata(), level = button:GetFrameLevel(),
+            fixedStrata = button:HasFixedFrameStrata(), fixedLevel = button:HasFixedFrameLevel() }
         check.settingsBefore[name] = settings.buttonBags[name]
         settings.buttonBags[name] = 1
     end

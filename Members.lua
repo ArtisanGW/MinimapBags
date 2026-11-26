@@ -1,8 +1,9 @@
 -- Moves an addon's button into a bag and back onto the map. Before the first
--- move it keeps where the button was (parent, anchors, strata, level), so
--- PutBack restores exactly that. While the button is in a bag, its addon may
--- still move it (a drag, a profile change): post-hooks on SetPoint and
--- SetParent put it back in its bag, and on Show, Hide and SetShown lay the bag
+-- move it keeps where the button was (parent, anchors, strata, level, and
+-- whether those two are fixed), so PutBack restores exactly that. In a bag,
+-- strata and level aren't fixed: a fixed one stayed under the panel. While the button is in a bag, its addon may
+-- still move it (a drag, a profile change): post-hooks on SetPoint,
+-- SetParent, SetFrameStrata and SetFrameLevel put it back in its bag, and on Show, Hide and SetShown lay the bag
 -- out again (hooks on the methods: OnShow and OnHide don't fire while the
 -- panel is closed). The hooks stay after PutBack and then do nothing.
 local _, addon = ...
@@ -22,6 +23,8 @@ local function rememberOriginalState(button)
         points = points,
         strata = button:GetFrameStrata(),
         level = button:GetFrameLevel(),
+        fixedStrata = button:HasFixedFrameStrata(),
+        fixedLevel = button:HasFixedFrameLevel(),
     }
 end
 
@@ -34,7 +37,7 @@ end
 local function hookOnce(button)
     if hookedButtons[button] then return end
     hookedButtons[button] = true
-    for _, method in ipairs({ "SetPoint", "SetParent", "Show", "Hide", "SetShown" }) do
+    for _, method in ipairs({ "SetPoint", "SetParent", "SetFrameStrata", "SetFrameLevel", "Show", "Hide", "SetShown" }) do
         hooksecurefunc(button, method, layOutItsBag)
     end
 end
@@ -62,6 +65,8 @@ function Members.Place(button, panel, centerX, centerY)
     button:SetParent(panel)
     button:ClearAllPoints()
     button:SetPoint("CENTER", panel, "TOPLEFT", centerX, -centerY)
+    button:SetFixedFrameStrata(false)
+    button:SetFixedFrameLevel(false)
     button:SetFrameStrata(panel:GetFrameStrata())
     button:SetFrameLevel(panel:GetFrameLevel() + 2)
     placing = false
@@ -78,5 +83,7 @@ function Members.PutBack(button)
     for _, point in ipairs(original.points) do button:SetPoint(unpack(point)) end
     button:SetFrameStrata(original.strata)
     button:SetFrameLevel(original.level)
+    button:SetFixedFrameStrata(original.fixedStrata)
+    button:SetFixedFrameLevel(original.fixedLevel)
     placing = false
 end

@@ -96,9 +96,14 @@ local function frame(objectType, name, parent)
         return relativeX + (point[4] or 0), relativeY + (point[5] or 0)
     end
     function fake:GetEffectiveScale() return 1 end
-    function fake:SetFrameStrata(strata) self.strata = strata end
+    -- A fixed strata or level is modeled as one SetFrameStrata/SetFrameLevel can't change.
+    function fake:SetFrameStrata(strata) if not self.fixedStrata then self.strata = strata end end
     function fake:GetFrameStrata() return self.strata end
-    function fake:SetFrameLevel(level) self.level = level end
+    function fake:SetFrameLevel(level) if not self.fixedLevel then self.level = level end end
+    function fake:SetFixedFrameStrata(fixed) self.fixedStrata = fixed end
+    function fake:HasFixedFrameStrata() return self.fixedStrata == true end
+    function fake:SetFixedFrameLevel(fixed) self.fixedLevel = fixed end
+    function fake:HasFixedFrameLevel() return self.fixedLevel == true end
     function fake:GetFrameLevel() return self.level end
     function fake:IsMouseOver() return self.mouseOver end
     function fake:RegisterEvent(event) self.events[event] = true; eventFrames[self] = true end
@@ -207,6 +212,7 @@ local function addonButton(name, parent, width)
     return button
 end
 local bugSack = addonButton("Lib10_BugSack")
+bugSack:SetFixedFrameStrata(true); bugSack:SetFixedFrameLevel(true)
 local storyMode = addonButton("StoryModeMinimapButton", Minimap, 42)
 local goldGoal = addonButton("GoldGoalMinimapButton", MinimapBackdrop)
 local gameButton = addonButton("GameTimeFrame", MinimapCluster); secureNames.GameTimeFrame = true
@@ -259,7 +265,7 @@ for index, bag in ipairs(bags) do check(not bag.button.shown, "bag " .. index ..
 local bag1 = bags[1]
 bugSackSetting:SetValue(1)
 check(bugSack.parent == bag1.panel, "in bag 1: inside its panel")
-check(bugSack.strata == bag1.panel.strata and bugSack.level == bag1.panel.level + 2, "above the panel")
+check(bugSack.strata == bag1.panel.strata and bugSack.level == bag1.panel.level + 2, "above the panel, though its strata and level were fixed")
 check(bag1.button.shown, "bag 1 shows with a button in it")
 check(bag1.panel.title:GetText() == "Bag 1", "the panel's title is the bag's name")
 registeredSettings.MinimapBags_StoryModeMinimapButton:SetValue(1)
@@ -277,6 +283,8 @@ check(bugSack.parent == bag1.panel and #bugSack.points == 1 and bugSack.points[1
     "the addon moving it: back in its bag")
 bugSack:SetParent(Minimap)
 check(bugSack.parent == bag1.panel, "the addon reparenting it: back in its bag")
+bugSack:SetFrameStrata("MEDIUM")
+check(bugSack.strata == bag1.panel.strata, "the addon setting its strata: above the panel again")
 
 -- Opening and closing
 bag1.button:Click()
@@ -309,6 +317,7 @@ check(bugSack.parent == Minimap and #bugSack.points == 1, "back to Map: on the m
 check(bugSack.points[1][2] == Minimap and bugSack.points[1][4] == -70 and bugSack.points[1][5] == -70,
     "where it was")
 check(bugSack.strata == "MEDIUM" and bugSack.level == 8, "its own strata and level")
+check(bugSack.fixedStrata and bugSack.fixedLevel, "fixed again, as it was")
 bugSack:SetPoint("CENTER", Minimap, "CENTER", 5, 5)
 check(bugSack.parent == Minimap and bugSack.points[2][4] == 5, "on the map, the addon moves it freely")
 
