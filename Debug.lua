@@ -5,9 +5,10 @@
 --   /mbag debug    prints the list again
 -- Once per RUN_ID, after login, a check runs on its own: every button found
 -- goes into bag 1, the bag opens, a screenshot is taken, then every button
--- goes back where its setting says. The findings are in MinimapBagsDebugDB.check.
+-- goes back where its setting says. A hidden interface (Alt-Z) shows for the
+-- screenshot and hides again. The findings are in MinimapBagsDebugDB.check.
 local _, addon = ...
-local Debug = { SECONDS_AFTER_LOGIN = 3, SECONDS_BEFORE_CHECK = 5, SECONDS_PER_STEP = 1, RUN_ID = 1 }
+local Debug = { SECONDS_AFTER_LOGIN = 3, SECONDS_BEFORE_CHECK = 5, SECONDS_PER_STEP = 1, RUN_ID = 2 }
 addon.Debug = Debug
 
 local function say(text) print("|cff88ccffmbag debug|r " .. text) end
@@ -73,6 +74,7 @@ local function finishCheck(check, bag)
         addon.Apply()
         check.parentsAfter = {}
         for name, button in pairs(addon.Scan.found) do check.parentsAfter[name] = button:GetParent():GetName() end
+        if check.interfaceWasHidden then SetUIVisibility(false) end
         MinimapBagsDebugDB.check = check
         MinimapBagsDebugDB.checkRunId = Debug.RUN_ID
         say("check done: screenshot taken, buttons back. /reload saves the findings")
@@ -82,7 +84,9 @@ end
 function Debug.RunCheck()
     say("check: every button into bag 1 for a moment")
     local settings = addon.Settings()
-    local check = { settingsBefore = {}, buttons = {}, optionsRegistered = addon.SettingsPage.category ~= nil }
+    local check = { settingsBefore = {}, buttons = {}, optionsRegistered = addon.SettingsPage.category ~= nil,
+        interfaceWasHidden = not UIParent:IsShown() }
+    if check.interfaceWasHidden then SetUIVisibility(true) end
     for name in pairs(addon.Scan.found) do
         check.settingsBefore[name] = settings.buttonBags[name]
         settings.buttonBags[name] = 1
