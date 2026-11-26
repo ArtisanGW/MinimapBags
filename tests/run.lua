@@ -1,0 +1,353 @@
+-- Minimap Bags with stand-ins for the game. From the repo root: luajit tests/run.lua
+local failures = 0
+local function check(condition, message)
+    if condition then print("ok   " .. message) else failures = failures + 1; print("FAIL " .. message) end
+end
+
+-- Frames: parents and children, shown and visible (OnShow/OnHide fire when a
+-- frame or a parent shows or hides), anchors, scripts and hooks.
+local eventFrames = {}
+local function isVisible(frame)
+    while frame do
+        if not frame.shown then return false end
+        frame = frame.parent
+    end
+    return true
+end
+
+local function runScript(frame, scriptName)
+    if frame.scripts[scriptName] then frame.scripts[scriptName](frame) end
+    for _, hook in ipairs(frame.hooks[scriptName] or {}) do hook(frame) end
+end
+
+local function fireVisibility(frame, scriptName)
+    runScript(frame, scriptName)
+    for _, child in ipairs(frame.children) do
+        if child.shown then fireVisibility(child, scriptName) end
+    end
+end
+
+local function fontString()
+    local text = { value = "" }
+    function text:SetText(value) self.value = value or "" end
+    function text:GetText() return self.value end
+    function text:GetStringWidth() return #self.value * 6 end
+    function text:GetStringHeight() return 12 end
+    for _, name in ipairs({ "SetPoint", "SetWidth", "SetJustifyH", "SetTexture", "SetSize" }) do text[name] = function() end end
+    return text
+end
+
+local function frame(objectType, name, parent)
+    local fake = { objectType = objectType, name = name, shown = true, children = {}, points = {},
+        scripts = {}, hooks = {}, events = {}, width = 0, height = 0, strata = "MEDIUM", level = 1,
+        protected = false, mouseOver = false }
+    function fake:GetName() return self.name end
+    function fake:GetObjectType() return self.objectType end
+    function fake:IsObjectType(wanted) return self.objectType == wanted end
+    function fake:IsForbidden() return false end
+    function fake:IsProtected() return self.protected end
+    function fake:SetParent(newParent)
+        if self.parent then
+            for index, child in ipairs(self.parent.children) do
+                if child == self then table.remove(self.parent.children, index) break end
+            end
+        end
+        self.parent = newParent
+        if newParent then table.insert(newParent.children, self) end
+    end
+    function fake:GetParent() return self.parent end
+    function fake:GetChildren() return unpack(self.children) end
+    function fake:Show()
+        local wasVisible = isVisible(self)
+        self.shown = true
+        if not wasVisible and isVisible(self) then fireVisibility(self, "OnShow") end
+    end
+    function fake:Hide()
+        local wasVisible = isVisible(self)
+        self.shown = false
+        if wasVisible then fireVisibility(self, "OnHide") end
+    end
+    function fake:SetShown(shown) if shown then self:Show() else self:Hide() end end
+    function fake:IsShown() return self.shown end
+    function fake:SetScript(scriptName, handler) self.scripts[scriptName] = handler end
+    function fake:GetScript(scriptName) return self.scripts[scriptName] end
+    function fake:HasScript() return self.objectType == "Button" end
+    function fake:HookScript(scriptName, hook)
+        self.hooks[scriptName] = self.hooks[scriptName] or {}
+        table.insert(self.hooks[scriptName], hook)
+    end
+    function fake:ClearAllPoints() self.points = {} end
+    function fake:SetPoint(point, relativeTo, relativePoint, offsetX, offsetY)
+        table.insert(self.points, { point, relativeTo, relativePoint, offsetX, offsetY })
+    end
+    function fake:GetNumPoints() return #self.points end
+    function fake:GetPoint(index) return unpack(self.points[index]) end
+    function fake:SetSize(width, height) self.width, self.height = width, height end
+    function fake:SetWidth(width) self.width = width end
+    function fake:SetHeight(height) self.height = height end
+    function fake:GetWidth() return self.width end
+    function fake:GetHeight() return self.height end
+    -- Centered on what it's anchored to, plus the offset.
+    function fake:GetCenter()
+        if self.centerX then return self.centerX, self.centerY end
+        local point = self.points[1]
+        if not point then return nil end
+        local relativeX, relativeY = point[2]:GetCenter()
+        return relativeX + (point[4] or 0), relativeY + (point[5] or 0)
+    end
+    function fake:GetEffectiveScale() return 1 end
+    function fake:SetFrameStrata(strata) self.strata = strata end
+    function fake:GetFrameStrata() return self.strata end
+    function fake:SetFrameLevel(level) self.level = level end
+    function fake:GetFrameLevel() return self.level end
+    function fake:IsMouseOver() return self.mouseOver end
+    function fake:RegisterEvent(event) self.events[event] = true; eventFrames[self] = true end
+    function fake:UnregisterEvent(event) self.events[event] = nil end
+    function fake:CreateTexture() return fontString() end
+    function fake:CreateFontString() return fontString() end
+    function fake:Click() if self.scripts.OnClick then self.scripts.OnClick(self, "LeftButton") end end
+    local text = ""
+    function fake:SetText(value) text = value or "" end
+    function fake:GetText() return text end
+    for _, method in ipairs({ "RegisterForClicks", "RegisterForDrag", "SetHighlightTexture", "EnableMouse",
+        "SetToplevel", "SetAllPoints", "SetAutoFocus", "SetFocus" }) do
+        fake[method] = function() end
+    end
+    if parent then fake:SetParent(parent) end
+    if name then _G[name] = fake end
+    return fake
+end
+
+local function fireEvent(event, ...)
+    for eventFrame in pairs(eventFrames) do
+        if eventFrame.events[event] then eventFrame.scripts.OnEvent(eventFrame, event, ...) end
+    end
+end
+
+-- The game's frames and functions Minimap Bags uses.
+local secureNames = {}
+issecurevariable = function(name) return secureNames[name] == true end
+UIParent = frame("Frame", "UIParent"); UIParent.centerX, UIParent.centerY = 960, 540
+MinimapCluster = frame("Frame", "MinimapCluster", UIParent)
+Minimap = frame("Frame", "Minimap", MinimapCluster); Minimap:SetSize(198, 198)
+Minimap.centerX, Minimap.centerY = 1700, 900
+MinimapBackdrop = frame("Frame", "MinimapBackdrop", Minimap)
+secureNames.MinimapCluster, secureNames.Minimap, secureNames.MinimapBackdrop = true, true, true
+CreateFrame = function(objectType, name, parent) return frame(objectType, name, parent) end
+hooksecurefunc = function(target, methodName, hook)
+    local original = target[methodName]
+    target[methodName] = function(...) original(...); hook(...) end
+end
+local cursorX, cursorY = 0, 0
+GetCursorPosition = function() return cursorX, cursorY end
+local addonTitles = { StoryMode = "|cff33ff99Story Mode|r" }
+C_AddOns = {
+    DoesAddOnExist = function(name) return addonTitles[name] ~= nil end,
+    GetAddOnInfo = function(name) return name, addonTitles[name] end,
+}
+local timers = {}
+C_Timer = { After = function(_, callback) timers[#timers + 1] = callback end }
+date = os.date
+strtrim = function(text) return (text:gsub("^%s+", ""):gsub("%s+$", "")) end
+GameTooltip = frame("Frame", "GameTooltip", UIParent)
+GameTooltip.SetOwner, GameTooltip.AddLine = function() end, function() end
+GRAY_FONT_COLOR = { GetRGB = function() return 0.5, 0.5, 0.5 end }
+CANCEL = "Cancel"
+InCombatLockdown = function() return false end
+SlashCmdList = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function() end }
+print = print
+
+local settingsLayout, sliderOptions, valueCallbacks, notified, openedCategory = nil, {}, {}, {}, nil
+local registeredSettings = {}
+MinimalSliderWithSteppersMixin = { Label = { Right = "Right" } }
+Settings = {
+    VarType = { Number = "number" },
+    RegisterVerticalLayoutCategory = function(name)
+        settingsLayout = { name = name, initializers = {} }
+        function settingsLayout:AddInitializer(initializer) table.insert(self.initializers, initializer) end
+        return { GetID = function() return 42 end }, settingsLayout
+    end,
+    RegisterAddOnSetting = function(_, variable, key, settingsTable, _, name, default)
+        local setting = { variable = variable, name = name, default = default }
+        function setting:SetValue(value)
+            settingsTable[key] = value
+            if valueCallbacks[variable] then valueCallbacks[variable](setting, value) end
+        end
+        registeredSettings[variable] = setting
+        return setting
+    end,
+    SetOnValueChangedCallback = function(variable, callback) valueCallbacks[variable] = callback end,
+    CreateSliderOptions = function(minimum, maximum, step)
+        local options = { minimum = minimum, maximum = maximum, step = step }
+        function options:SetLabelFormatter(_, formatter) self.formatter = formatter end
+        return options
+    end,
+    CreateSlider = function(_, setting, options)
+        sliderOptions[setting.variable] = options
+        settingsLayout:AddInitializer({ data = { setting = setting } })
+    end,
+    RegisterAddOnCategory = function() end,
+    OpenToCategory = function(categoryID) openedCategory = categoryID end,
+    NotifyUpdate = function(variable) notified[variable] = true end,
+}
+CreateSettingsListSectionHeaderInitializer = function(name) return { header = true, data = { name = name } } end
+CreateSettingsButtonInitializer = function(name, buttonText, buttonClick)
+    return { data = { name = name, buttonText = buttonText, buttonClick = buttonClick } }
+end
+
+-- Buttons on the map: the game's own, and addons' (one a map pin).
+local function addonButton(name, parent, width)
+    local button = frame("Button", name, parent or Minimap)
+    button:SetSize(width or 31, width or 31)
+    button:SetScript("OnClick", function() end)
+    button:SetScript("OnDragStart", function() end)
+    button:SetPoint("CENTER", Minimap, "CENTER", -70, -70)
+    button:SetFrameLevel(8)
+    return button
+end
+local bugSack = addonButton("Lib10_BugSack")
+local storyMode = addonButton("StoryModeMinimapButton", Minimap, 42)
+local goldGoal = addonButton("GoldGoalMinimapButton", MinimapBackdrop)
+local gameButton = addonButton("GameTimeFrame", MinimapCluster); secureNames.GameTimeFrame = true
+local unnamed = addonButton(nil)
+local mapPin = addonButton("SomePin12"); mapPin:SetScript("OnDragStart", nil)
+local secureButton = addonButton("SecureAddonButton"); secureButton.protected = true
+
+local addon = {}
+for line in io.lines("MinimapBags.toc") do
+    line = line:gsub("\r", "")
+    if line:match("%.lua$") then assert(loadfile(line))("MinimapBags", addon) end
+end
+fireEvent("ADDON_LOADED", "MinimapBags")
+fireEvent("PLAYER_ENTERING_WORLD")
+local Scan, bags = addon.Scan, addon.bags
+
+-- Finding the buttons
+check(Scan.found.Lib10_BugSack == bugSack and Scan.found.StoryModeMinimapButton == storyMode,
+    "addon buttons on Minimap are found")
+check(Scan.found.GoldGoalMinimapButton == goldGoal, "and on MinimapBackdrop")
+check(not Scan.IsAddonButton(gameButton), "the game's own buttons (secure names) stay")
+check(not Scan.IsAddonButton(unnamed), "unnamed buttons stay")
+check(not Scan.IsAddonButton(mapPin), "map pins (no drag) stay")
+check(not Scan.IsAddonButton(secureButton), "protected buttons stay")
+check(not Scan.IsAddonButton(bags[1].button), "our own bags aren't picked")
+check(Scan.Label("Lib10_BugSack") == "BugSack", "label: library prefix dropped")
+check(Scan.Label("StoryModeMinimapButton") == "Story Mode", "label: the addon's title, colors dropped")
+check(Scan.Label("GoldGoalMinimapButton") == "GoldGoal", "label: MinimapButton dropped")
+
+-- Late buttons, then the options page
+local lateButton = addonButton("LateAddonButton")
+check(settingsLayout == nil, "options wait for late buttons")
+for _, timer in ipairs(timers) do timer() end
+check(Scan.found.LateAddonButton == lateButton, "a button made after login is found")
+check(settingsLayout and #settingsLayout.initializers == 2 + addon.BAG_COUNT + 4, "options: two headers, a row per bag and per button")
+check(settingsLayout.initializers[2].data.name == "Bag 1" and settingsLayout.initializers[2].data.buttonText == "Rename",
+    "bag rows: named Bag 1, a Rename button")
+local bugSackSetting = registeredSettings.MinimapBags_Lib10_BugSack
+check(bugSackSetting and bugSackSetting.name == "BugSack" and bugSackSetting.default == 0, "button rows: its label, on the map by default")
+local options = sliderOptions.MinimapBags_Lib10_BugSack
+check(options.minimum == 0 and options.maximum == addon.BAG_COUNT, "slider from the map to the last bag")
+check(options.formatter(0) == "Map" and options.formatter(2) == "Bag 2", "slider labels: Map, then bag names")
+
+-- Defaults change nothing
+check(bugSack.parent == Minimap and goldGoal.parent == MinimapBackdrop, "by default every button stays on the map")
+for index, bag in ipairs(bags) do check(not bag.button.shown, "bag " .. index .. " hidden while empty") end
+
+-- Into a bag
+local bag1 = bags[1]
+bugSackSetting:SetValue(1)
+check(bugSack.parent == bag1.panel, "in bag 1: inside its panel")
+check(bugSack.strata == bag1.panel.strata and bugSack.level == bag1.panel.level + 2, "above the panel")
+check(bag1.button.shown, "bag 1 shows with a button in it")
+check(bag1.panel.title:GetText() == "Bag 1", "the panel's title is the bag's name")
+registeredSettings.MinimapBags_StoryModeMinimapButton:SetValue(1)
+registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(1)
+registeredSettings.MinimapBags_LateAddonButton:SetValue(1)
+-- Name order: BugSack, GoldGoal, LateAddon, Story Mode; cells as big as the largest (42) plus 2.
+local cell = 44
+check(bugSack.points[1][4] == 8 + cell / 2 and goldGoal.points[1][4] == 8 + 1.5 * cell, "a row in name order")
+check(storyMode.points[1][4] == 8 + 3.5 * cell and storyMode.points[1][5] == -(8 + 18 + cell / 2), "four per row")
+check(bag1.panel.width == 4 * cell + 16 and bag1.panel.height == 8 + 18 + cell + 8, "the panel fits them")
+
+-- The addon moving its button
+bugSack:SetPoint("CENTER", Minimap, "CENTER", 10, 10)
+check(bugSack.parent == bag1.panel and #bugSack.points == 1 and bugSack.points[1][2] == bag1.panel,
+    "the addon moving it: back in its bag")
+bugSack:SetParent(Minimap)
+check(bugSack.parent == bag1.panel, "the addon reparenting it: back in its bag")
+
+-- Opening and closing
+bag1.button:Click()
+check(bag1.panel.shown, "click the bag: its panel opens")
+check(bag1.panel.points[1][1] == "TOPRIGHT" and bag1.panel.points[1][3] == "BOTTOMLEFT",
+    "a bag at the top right opens below and left")
+bag1.panel.scripts.OnEvent(bag1.panel, "GLOBAL_MOUSE_DOWN")
+check(not bag1.panel.shown, "a click elsewhere closes it")
+bag1.button:Click()
+registeredSettings.MinimapBags_LateAddonButton:SetValue(2)
+local bag2 = bags[2]
+bag2.button:Click()
+check(bag2.panel.shown and not bag1.panel.shown, "one panel open at a time")
+bag2.button:Click()
+check(not bag2.panel.shown, "click the bag again: it closes")
+bag1.button:Click(); bag1.panel:Hide()
+check(bugSack.parent == bag1.panel and bugSack.shown, "the panel closing leaves its buttons in place")
+
+-- An addon hiding its button
+goldGoal:Hide()
+check(bag1.panel.width == 2 * cell + 16, "a hidden button leaves the grid")
+goldGoal:Show()
+check(goldGoal.parent == bag1.panel and bag1.panel.width == 3 * cell + 16, "shown again: back in the grid")
+lateButton:Hide()
+check(not bag2.button.shown, "a bag with no shown button hides")
+
+-- Back on the map, as it was
+bugSackSetting:SetValue(0)
+check(bugSack.parent == Minimap and #bugSack.points == 1, "back to Map: on the map again")
+check(bugSack.points[1][2] == Minimap and bugSack.points[1][4] == -70 and bugSack.points[1][5] == -70,
+    "where it was")
+check(bugSack.strata == "MEDIUM" and bugSack.level == 8, "its own strata and level")
+bugSack:SetPoint("CENTER", Minimap, "CENTER", 5, 5)
+check(bugSack.parent == Minimap and bugSack.points[2][4] == 5, "on the map, the addon moves it freely")
+
+-- Renaming
+local bagRow = settingsLayout.initializers[2]
+local row = { data = bagRow.data, Text = fontString() }
+bagRow.data.buttonClick({ GetParent = function() return row end })
+check(MinimapBagsPopup.shown and MinimapBagsPopup.editBox:GetText() == "Bag 1", "Rename: a popup with its name typed in")
+MinimapBagsPopup.editBox:SetText("  Auction  ")
+MinimapBagsPopupButton1:Click()
+check(not MinimapBagsPopup.shown, "Save closes the popup")
+check(MinimapBagsDB.bagNames[1] == "Auction" and addon.BagName(1) == "Auction", "the name is saved, trimmed")
+check(bagRow.data.name == "Auction" and row.Text:GetText() == "Auction", "the bag's row shows it")
+check(options.formatter(1) == "Auction" and notified.MinimapBags_Lib10_BugSack, "the sliders show it")
+check(bag1.panel.title:GetText() == "Auction", "the panel's title shows it")
+bagRow.data.buttonClick({ GetParent = function() return row end })
+MinimapBagsPopup.editBox:SetText("")
+MinimapBagsPopup.editBox.scripts.OnEnterPressed(MinimapBagsPopup.editBox)
+check(MinimapBagsDB.bagNames[1] == nil and addon.BagName(1) == "Bag 1", "Enter with no name: back to Bag 1")
+
+-- Moving a bag around the map
+check(not MinimapBagsDB.bagAngles[1], "a bag not dragged keeps no angle")
+local offsetX, offsetY = addon.Bag.RingOffset(200)
+check(bag1.button.points[1][2] == Minimap and math.abs(bag1.button.points[1][4] - offsetX) < 1e-9
+    and math.abs(bag1.button.points[1][5] - offsetY) < 1e-9, "bag 1 starts at 200 degrees on the ring")
+local topX, topY = addon.Bag.RingOffset(90)
+check(math.abs(topX) < 1e-9 and topY == 99 + 5, "the ring: 5 past the map's edge")
+cursorX, cursorY = 1700, 1000
+bag1.button.scripts.OnDragStart(bag1.button)
+bag1.button.scripts.OnUpdate(bag1.button)
+bag1.button.scripts.OnDragStop(bag1.button)
+check(MinimapBagsDB.bagAngles[1] == 90 and bag1.button.points[1][5] == 104, "dragged above the map: saved at 90 degrees")
+check(bag1.button.scripts.OnUpdate == nil, "the drag ends")
+
+-- The command
+SlashCmdList.MINIMAPBAGS("")
+check(openedCategory == 42, "/mbag opens the options")
+
+if failures > 0 then
+    print(failures .. " failed")
+    os.exit(1)
+end
+print("all passed")

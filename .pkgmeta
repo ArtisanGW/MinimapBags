@@ -1,0 +1,16 @@
+# What the BigWigs packager puts in the release zip.
+# Files starting with a dot (.pkgmeta) are left out on their own.
+package-as: MinimapBags
+
+# Comments only on their own line: the packager reads anything after an item as part of it.
+ignore:
+  # the CurseForge page text, pasted there by hand
+  - CURSEFORGE.md
+  - tests
+  # lists the frames on the map, for debugging only
+  - Debug.lua
+
+# The changelog shown with each release: written by hand, not built from commit messages.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
