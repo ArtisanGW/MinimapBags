@@ -3,8 +3,11 @@
 -- MinimapCluster) with what Minimap Bags looks at to pick an addon's button,
 -- and keeps the list in MinimapBagsDebugDB, written to disk on /reload.
 --   /mbag debug    prints the list again
+-- Once per RUN_ID, after login, a check runs on its own: every button found
+-- goes into bag 1, the bag opens, a screenshot is taken, then every button
+-- goes back where its setting says. The findings are in MinimapBagsDebugDB.check.
 local _, addon = ...
-local Debug = { SECONDS_AFTER_LOGIN = 3 }
+local Debug = { SECONDS_AFTER_LOGIN = 3, SECONDS_BEFORE_CHECK = 5, SECONDS_PER_STEP = 1, RUN_ID = 1 }
 addon.Debug = Debug
 
 local function say(text) print("|cff88ccffmbag debug|r " .. text) end
@@ -44,7 +47,52 @@ function Debug.Collect()
             end
         end
     end
-    MinimapBagsDebugDB = { frames = frames, when = date("%Y-%m-%d %H:%M:%S") }
+    MinimapBagsDebugDB = MinimapBagsDebugDB or {}
+    MinimapBagsDebugDB.frames = frames
+    MinimapBagsDebugDB.when = date("%Y-%m-%d %H:%M:%S")
+end
+
+local function describeInBag(button, bag)
+    local panelLeft, panelTop = bag.panel:GetLeft(), bag.panel:GetTop()
+    local buttonX, buttonY = button:GetCenter()
+    return {
+        inPanel = button:GetParent() == bag.panel,
+        visible = button:IsVisible(),
+        fromPanelLeft = buttonX and math.floor(buttonX - panelLeft + 0.5),
+        fromPanelTop = buttonY and math.floor(panelTop - buttonY + 0.5),
+    }
+end
+
+local function finishCheck(check, bag)
+    for name, button in pairs(addon.Scan.found) do check.buttons[name] = describeInBag(button, bag) end
+    Screenshot()
+    C_Timer.After(Debug.SECONDS_PER_STEP, function()
+        bag.panel:Hide()
+        local settings = addon.Settings()
+        for name in pairs(addon.Scan.found) do settings.buttonBags[name] = check.settingsBefore[name] end
+        addon.Apply()
+        check.parentsAfter = {}
+        for name, button in pairs(addon.Scan.found) do check.parentsAfter[name] = button:GetParent():GetName() end
+        MinimapBagsDebugDB.check = check
+        MinimapBagsDebugDB.checkRunId = Debug.RUN_ID
+        say("check done: screenshot taken, buttons back. /reload saves the findings")
+    end)
+end
+
+function Debug.RunCheck()
+    say("check: every button into bag 1 for a moment")
+    local settings = addon.Settings()
+    local check = { settingsBefore = {}, buttons = {}, optionsRegistered = addon.SettingsPage.category ~= nil }
+    for name in pairs(addon.Scan.found) do
+        check.settingsBefore[name] = settings.buttonBags[name]
+        settings.buttonBags[name] = 1
+    end
+    addon.Apply()
+    local bag = addon.bags[1]
+    bag:Toggle()
+    check.bagShown, check.panelShown = bag.button:IsShown(), bag.panel:IsShown()
+    check.panelWidth, check.panelHeight = math.floor(bag.panel:GetWidth() + 0.5), math.floor(bag.panel:GetHeight() + 0.5)
+    C_Timer.After(Debug.SECONDS_PER_STEP, function() finishCheck(check, bag) end)
 end
 
 function Debug.Print()
@@ -61,4 +109,7 @@ events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:SetScript("OnEvent", function()
     events:UnregisterEvent("PLAYER_ENTERING_WORLD")
     C_Timer.After(Debug.SECONDS_AFTER_LOGIN, Debug.Collect)
+    if not (MinimapBagsDebugDB and MinimapBagsDebugDB.checkRunId == Debug.RUN_ID) then
+        C_Timer.After(Debug.SECONDS_BEFORE_CHECK, Debug.RunCheck)
+    end
 end)

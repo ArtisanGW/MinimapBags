@@ -217,7 +217,8 @@ local secureButton = addonButton("SecureAddonButton"); secureButton.protected = 
 local addon = {}
 for line in io.lines("MinimapBags.toc") do
     line = line:gsub("\r", "")
-    if line:match("%.lua$") then assert(loadfile(line))("MinimapBags", addon) end
+    -- Debug.lua is never in the release (do-not-package): only the shipped files.
+    if line:match("%.lua$") and line ~= "Debug.lua" then assert(loadfile(line))("MinimapBags", addon) end
 end
 fireEvent("ADDON_LOADED", "MinimapBags")
 fireEvent("PLAYER_ENTERING_WORLD")
