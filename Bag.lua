@@ -1,5 +1,5 @@
 -- One bag: a button on the minimap's edge, styled like the addon buttons
--- there, and the panel it opens with the addon buttons put in it (Members).
+-- there with the look picked for it (LOOKS), and the panel it opens with the addon buttons put in it (Members).
 -- Click the bag to open or close its panel; a click anywhere else closes it,
 -- and only one panel is open at a time. It shows only while one of its
 -- buttons is shown; Placement.lua lines the shown bags up on a side of the map.
@@ -11,11 +11,40 @@ local Bag = {
     CELL_SPACING = 2,
     PADDING = 8,
     TITLE_HEIGHT = 18,
-    ICONS = {
-        "Interface\\Icons\\INV_Misc_Bag_08",
-        "Interface\\Icons\\INV_Misc_Bag_07",
-        "Interface\\Icons\\INV_Misc_Bag_09",
-        "Interface\\Icons\\INV_Misc_Bag_10",
+    -- The looks a bag can have (Options: Look), the game's bag icons. Bag 1
+    -- starts with the first, bag 2 the second, and so on.
+    LOOKS = {
+        { icon = "Interface\\Icons\\INV_Misc_Bag_08", name = "Satchel" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_07", name = "Leather pack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_09", name = "Pouch" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_10", name = "Orange sack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_10_Red", name = "Red sack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_10_Green", name = "Green sack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_10_Blue", name = "Blue sack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_10_Black", name = "Gray sack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_11", name = "Red cloth" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_12", name = "Green cloth" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_01", name = "Tan box" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_02", name = "Pink box" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_03", name = "Olive box" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_04", name = "Purple box" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_05", name = "Lilac box" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_06", name = "Teal box" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_13", name = "Red rune" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_14", name = "Blue rune" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_15", name = "Mauve sack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_16", name = "Navy sack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_17", name = "Sky sack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_18", name = "Herb bag" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_19", name = "Brown pack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_20", name = "Teal pack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_21", name = "Purple pack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_22", name = "Red pack" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_EnchantedMageweave", name = "Mageweave" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_EnchantedRunecloth", name = "Runecloth" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_CoreFelclothBag", name = "Felcloth" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_SatchelofCenarius", name = "Cenarius" },
+        { icon = "Interface\\Icons\\INV_Misc_Bag_SoulBag", name = "Soul bag" },
     },
 }
 addon.Bag = Bag
@@ -43,7 +72,7 @@ local function createRingButton(bag)
     button:RegisterForDrag("LeftButton")
     button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
     addTexture(button, "BACKGROUND", "Interface\\Minimap\\UI-Minimap-Background", 20, 7, -5)
-    button.icon = addTexture(button, "ARTWORK", Bag.ICONS[bag.index], 17, 7, -6)
+    button.icon = addTexture(button, "ARTWORK", nil, 17, 7, -6)
     addTexture(button, "OVERLAY", "Interface\\Minimap\\MiniMap-TrackingBorder", 53, 0, 0)
     button:Hide()
 
@@ -88,7 +117,12 @@ function Bag.Create(index)
     local bag = setmetatable({ index = index }, { __index = BagMixin })
     bag.button = createRingButton(bag)
     bag.panel = createPanel(bag)
+    bag:UpdateLook()
     return bag
+end
+
+function BagMixin:UpdateLook()
+    self.button.icon:SetTexture(Bag.LOOKS[addon.BagLook(self.index)].icon)
 end
 
 -- offsetX, offsetY: the bag's center from the map's center.

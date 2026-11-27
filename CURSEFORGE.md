@@ -18,16 +18,19 @@ Too many addon buttons around the minimap? Put them in bags. Each bag is a butto
 [![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
 
 In Options (Esc > Options > AddOns > Minimap Bags):
-- Bags: rename each of the 4 bags
-- Buttons: a slider per addon button, from Map to one of the bags
+- Bags: how many (1 to 10), the side of the map they line up on
+- Each bag: its name and its look (sacks, packs, boxes, in many colors)
+- Buttons: a slider per addon button: Hidden, Map, or one of the bags
 
 The bags:
 - Show only while they hold a button
 - Open toward the middle of the screen; a click elsewhere closes them
+- Line up on the side of the map you pick, round or square map
 - Drag one to move it around the map
 
 It's a simple tool with no dependencies:
 - Every button stays on the map until you pick a bag for it
+- Hidden only hides a button's icon: its addon keeps running
 - Buttons that can't be dragged around the map (such as map pins) stay on the map
 - Commands: /mbag
 

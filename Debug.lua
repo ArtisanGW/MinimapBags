@@ -3,12 +3,16 @@
 -- MinimapCluster) with what Minimap Bags looks at to pick an addon's button,
 -- and keeps the list in MinimapBagsDebugDB, written to disk on /reload.
 --   /mbag debug    prints the list again
--- Once per RUN_ID, after login, a check runs on its own: every button found
--- goes into bag 1, the bag opens, a screenshot is taken, then every button
--- goes back where its setting says. A hidden interface (Alt-Z) shows for the
--- screenshot and hides again. The findings are in MinimapBagsDebugDB.check.
+-- Once per RUN_ID, after login, a check runs on its own: with 2 bags for a
+-- moment, the first button found is hidden and the others split between
+-- bag 1 and bag 2, bag 1 opens, a screenshot is taken, then the bag count and
+-- every button go back where their settings say. It also lists the looks
+-- whose icon the game lacks. A hidden interface (Alt-Z) shows for the
+-- screenshot and hides again. The findings are in MinimapBagsDebugDB.check;
+-- a box with a Reload button (writes them to disk) and the ready-check chime
+-- end it.
 local _, addon = ...
-local Debug = { SECONDS_AFTER_LOGIN = 3, SECONDS_BEFORE_CHECK = 5, SECONDS_PER_STEP = 1, RUN_ID = 4 }
+local Debug = { SECONDS_AFTER_LOGIN = 3, SECONDS_BEFORE_CHECK = 5, SECONDS_PER_STEP = 1, RUN_ID = 5 }
 addon.Debug = Debug
 
 local function say(text) print("|cff88ccffmbag debug|r " .. text) end
@@ -68,13 +72,52 @@ local function describeInBag(button, bag)
     }
 end
 
+-- Addon code can't call ReloadUI(): Reload is a secure /reload button.
+local function showReloadBox(text)
+    local box = CreateFrame("Frame", nil, UIParent, "TooltipBackdropTemplate")
+    box:SetFrameStrata("DIALOG")
+    box:SetSize(420, 80)
+    box:SetPoint("TOP", 0, -40)
+    local label = box:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    label:SetPoint("TOP", 0, -12)
+    label:SetText(text)
+    local reload = CreateFrame("Button", "MinimapBagsDebugReload", box,
+        "SecureActionButtonTemplate,UIPanelButtonTemplate")
+    reload:SetSize(120, 24)
+    reload:SetPoint("BOTTOMRIGHT", box, "BOTTOM", -5, 12)
+    reload:SetText(RELOADUI or "Reload")
+    reload:SetAttribute("type", "macro")
+    reload:SetAttribute("macrotext", "/reload")
+    reload:RegisterForClicks("AnyUp", "AnyDown")
+    local later = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
+    later:SetSize(120, 24)
+    later:SetPoint("BOTTOMLEFT", box, "BOTTOM", 5, 12)
+    later:SetText(LATER or "Later")
+    later:SetScript("OnClick", function() box:Hide() end)
+    PlaySound(SOUNDKIT.READY_CHECK, "Master")
+end
+
+local function missingLooks()
+    local probe = UIParent:CreateTexture()
+    local missing = {}
+    for index, look in ipairs(addon.Bag.LOOKS) do
+        probe:SetTexture(nil)
+        probe:SetTexture(look.icon)
+        if not probe:GetTextureFileID() then missing[#missing + 1] = index .. " " .. look.name end
+    end
+    return missing
+end
+
 local function finishCheck(check, bag)
     for name, button in pairs(addon.Scan.found) do check.buttons[name] = describeInBag(button, bag) end
+    check.bag2Shown = addon.bags[2].button:IsShown()
+    if check.hiddenName then check.hiddenVisible = addon.Scan.found[check.hiddenName]:IsVisible() end
     Screenshot()
     C_Timer.After(Debug.SECONDS_PER_STEP, function()
         bag.panel:Hide()
         local settings = addon.Settings()
         for name in pairs(addon.Scan.found) do settings.buttonBags[name] = check.settingsBefore[name] end
+        settings.bagCount = check.bagCountBefore
         addon.Apply()
         check.parentsAfter = {}
         check.afterOnMap = {}
@@ -87,27 +130,41 @@ local function finishCheck(check, bag)
         MinimapBagsDebugDB.check = check
         MinimapBagsDebugDB.checkRunId = Debug.RUN_ID
         say("check done: screenshot taken, buttons back. /reload saves the findings")
+        showReloadBox("Minimap Bags check done.\nReload to save the findings.")
     end)
 end
 
 function Debug.RunCheck()
-    say("check: every button into bag 1 for a moment")
+    say("check: buttons into bags 1 and 2, one hidden, for a moment")
     local settings = addon.Settings()
     local check = { settingsBefore = {}, buttons = {}, optionsRegistered = addon.SettingsPage.category ~= nil,
         interfaceWasHidden = not UIParent:IsShown() }
     if check.interfaceWasHidden then SetUIVisibility(true) end
     check.onMap = {}
-    for name, button in pairs(addon.Scan.found) do
+    check.missingLooks = missingLooks()
+    check.bagCountBefore = settings.bagCount
+    settings.bagCount = 2
+    local names = {}
+    for name in pairs(addon.Scan.found) do names[#names + 1] = name end
+    table.sort(names)
+    for position, name in ipairs(names) do
+        local button = addon.Scan.found[name]
         check.onMap[name] = { strata = button:GetFrameStrata(), level = button:GetFrameLevel(),
             fixedStrata = button:HasFixedFrameStrata(), fixedLevel = button:HasFixedFrameLevel() }
         check.settingsBefore[name] = settings.buttonBags[name]
-        settings.buttonBags[name] = 1
+        if position == 1 then
+            settings.buttonBags[name] = addon.HIDDEN
+            check.hiddenName = name
+        else
+            settings.buttonBags[name] = position % 2 == 0 and 1 or 2
+        end
     end
     addon.Apply()
     local bag = addon.bags[1]
     bag:Toggle()
     check.bagShown, check.panelShown = bag.button:IsShown(), bag.panel:IsShown()
-    check.panelWidth, check.panelHeight = math.floor(bag.panel:GetWidth() + 0.5), math.floor(bag.panel:GetHeight() + 0.5)
+    check.panelWidth = math.floor(bag.panel:GetWidth() + 0.5)
+    check.panelHeight = math.floor(bag.panel:GetHeight() + 0.5)
     C_Timer.After(Debug.SECONDS_PER_STEP, function() finishCheck(check, bag) end)
 end
 
