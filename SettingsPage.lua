@@ -1,11 +1,13 @@
 -- The options page (Esc > Options > AddOns > Minimap Bags), controller-safe:
 -- a slider for how many bags there are, one for the side of the map they line
 -- up on, a Rename button and a Look slider per bag, and a slider per addon
--- button found on the map that picks where it sits: hidden, on the map (the
--- default) or in one of the bags.
--- Rows for every possible bag are made once and shown while that bag exists.
--- A button slider's range ends at the last bag, so a new bag count makes new
--- button rows (a shown row keeps the range it was made with).
+-- button found on the map that picks where it sits: on the map (the default),
+-- hidden, or in one of the bags.
+-- A new bag count changes the rows (a bag's rows, the button sliders' range)
+-- once Options closes: the page is never changed while the game draws it.
+-- Addon code in the game's own redraw of the page (a row shown by a condition
+-- of ours, or a redraw asked by us) taints it, and the controller's navigation
+-- then refuses to work ("Interface action failed because of an AddOn").
 -- Registered once the buttons are found, after login.
 local _, addon = ...
 local SettingsPage = {}
@@ -13,7 +15,9 @@ addon.SettingsPage = SettingsPage
 
 local buttonVariables = {}
 local buttonSettings = {}     -- the button settings, in label order
-local buttonRows = {}         -- initializer -> true, for the rows in the current bag count
+local countSetting, sideSetting
+local lookSettings = {}       -- bag index -> its Look setting
+local rowsOutdated = false    -- the bag count changed while Options was open
 
 function SettingsPage.FormatPlace(value)
     local bagIndex = math.floor(value + 0.5)
@@ -57,40 +61,27 @@ local function askNewName(bagIndex, initializer, clickedButton)
     })
 end
 
-local function addBagRows(category, layout)
-    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Bags"))
-    local countSetting = Settings.RegisterAddOnSetting(category, "MinimapBags_bagCount", "bagCount", addon.Settings(),
-        Settings.VarType.Number, "Bags", 1)
-    Settings.CreateSlider(category, countSetting, sliderOptions(1, addon.MAX_BAGS, nil),
-        "How many bags. Buttons in a bag taken away go back on the map.")
-    local sideSetting = Settings.RegisterAddOnSetting(category, "MinimapBags_side", "side", addon.Settings(),
-        Settings.VarType.Number, "Side", addon.DEFAULT_SIDE)
-    Settings.SetOnValueChangedCallback("MinimapBags_side", addon.LineUpBags)
-    Settings.CreateSlider(category, sideSetting, sliderOptions(1, #addon.Placement.SIDES, SettingsPage.FormatSide),
-        "Side of the map the bags line up on. Changing it lines up dragged bags too.")
-
-    for bagIndex = 1, addon.MAX_BAGS do
-        local function bagExists() return bagIndex <= addon.BagCount() end
-        local renameRow
-        renameRow = CreateSettingsButtonInitializer(addon.BagName(bagIndex), "Rename",
-            function(clickedButton) askNewName(bagIndex, renameRow, clickedButton) end,
-            "Name shown on the bag.", false)
-        renameRow:AddShownPredicate(bagExists)
-        layout:AddInitializer(renameRow)
-
-        local variable = "MinimapBags_look" .. bagIndex
-        local lookSetting = Settings.RegisterAddOnSetting(category, variable, bagIndex, addon.Settings().bagLooks,
-            Settings.VarType.Number, "Look", addon.BagLook(bagIndex))
-        Settings.SetOnValueChangedCallback(variable, function() addon.bags[bagIndex]:UpdateLook() end)
-        local lookRow = Settings.CreateSlider(category, lookSetting,
-            sliderOptions(1, #addon.Bag.LOOKS, SettingsPage.FormatLook), "Icon of the bag.")
-        lookRow:AddShownPredicate(bagExists)
-    end
-end
-
 local function byLabel(first, second) return first.label < second.label end
 
-local function registerButtonSettings(category, foundButtons)
+-- Every setting, once. A bag's Look exists for every possible bag; its row
+-- only while the bag does.
+local function registerSettings(category, foundButtons)
+    countSetting = Settings.RegisterAddOnSetting(category, "MinimapBags_bagCount", "bagCount", addon.Settings(),
+        Settings.VarType.Number, "Bags", 1)
+    Settings.SetOnValueChangedCallback("MinimapBags_bagCount", function()
+        addon.BagCountChanged()
+        rowsOutdated = true
+    end)
+    sideSetting = Settings.RegisterAddOnSetting(category, "MinimapBags_side", "side", addon.Settings(),
+        Settings.VarType.Number, "Side", addon.DEFAULT_SIDE)
+    Settings.SetOnValueChangedCallback("MinimapBags_side", addon.LineUpBags)
+    for bagIndex = 1, addon.MAX_BAGS do
+        local variable = "MinimapBags_look" .. bagIndex
+        lookSettings[bagIndex] = Settings.RegisterAddOnSetting(category, variable, bagIndex, addon.Settings().bagLooks,
+            Settings.VarType.Number, "Look", addon.BagLook(bagIndex))
+        Settings.SetOnValueChangedCallback(variable, function() addon.bags[bagIndex]:UpdateLook() end)
+    end
+
     local rows = {}
     for buttonName in pairs(foundButtons) do
         rows[#rows + 1] = { buttonName = buttonName, label = addon.Scan.Label(buttonName) }
@@ -105,39 +96,45 @@ local function registerButtonSettings(category, foundButtons)
     end
 end
 
--- The button rows, from Hidden to the last bag, at the end of the page. Rows
--- made for the old bag count leave the page.
-local function addButtonRows(layout)
+-- The page's rows for the current bag count, from scratch.
+local function addRows(category, layout)
     local initializers = layout:GetInitializers()
-    for index = #initializers, 1, -1 do
-        if buttonRows[initializers[index]] then table.remove(initializers, index) end
+    for index = #initializers, 1, -1 do initializers[index] = nil end
+
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Bags"))
+    Settings.CreateSlider(category, countSetting, sliderOptions(1, addon.MAX_BAGS, nil),
+        "How many bags. New bag rows show after Options is reopened. Buttons in a removed bag go back on the map.")
+    Settings.CreateSlider(category, sideSetting, sliderOptions(1, #addon.Placement.SIDES, SettingsPage.FormatSide),
+        "Side of the map the bags line up on. Changing it lines up dragged bags too.")
+    for bagIndex = 1, addon.BagCount() do
+        local renameRow
+        renameRow = CreateSettingsButtonInitializer(addon.BagName(bagIndex), "Rename",
+            function(clickedButton) askNewName(bagIndex, renameRow, clickedButton) end,
+            "Name shown on the bag.", false)
+        layout:AddInitializer(renameRow)
+        Settings.CreateSlider(category, lookSettings[bagIndex],
+            sliderOptions(1, #addon.Bag.LOOKS, SettingsPage.FormatLook), "Icon of the bag.")
     end
-    buttonRows = {}
-    local rows = buttonRows
-    local function current() return rows == buttonRows end
+
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Buttons"))
     local options = sliderOptions(addon.HIDDEN, addon.BagCount(), SettingsPage.FormatPlace)
     for _, setting in ipairs(buttonSettings) do
-        local initializer = Settings.CreateSliderInitializer(setting, options,
+        Settings.CreateSlider(category, setting, options,
             "Map, hidden, or the bag its button goes in. Hidden hides only the icon.")
-        initializer:AddShownPredicate(current)
-        buttonRows[initializer] = true
-        layout:AddInitializer(initializer)
     end
 end
 
 function SettingsPage.Register(foundButtons)
     local category, layout = Settings.RegisterVerticalLayoutCategory("Minimap Bags")
     SettingsPage.category = category
-    addBagRows(category, layout)
-    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Buttons"))
-    registerButtonSettings(category, foundButtons)
-    addButtonRows(layout)
-    Settings.SetOnValueChangedCallback("MinimapBags_bagCount", function()
-        addon.BagCountChanged()
-        addButtonRows(layout)
-        SettingsInbound.RepairDisplay()
-    end)
+    registerSettings(category, foundButtons)
+    addRows(category, layout)
     Settings.RegisterAddOnCategory(category)
+    SettingsPanel:HookScript("OnHide", function()
+        if not rowsOutdated then return end
+        rowsOutdated = false
+        addRows(category, layout)
+    end)
 end
 
 function SettingsPage.Open()

@@ -183,6 +183,7 @@ local function shownRows()
     return rows
 end
 SettingsInbound = { RepairDisplay = function() repairs = repairs + 1 end }
+SettingsPanel = frame("Frame", "SettingsPanel", UIParent)
 local registeredSettings = {}
 MinimalSliderWithSteppersMixin = { Label = { Right = "Right" } }
 Settings = {
@@ -286,14 +287,18 @@ check(options.minimum == addon.HIDDEN and options.maximum == 1, "slider from Hid
 check(options.formatter(-1) == "Hidden" and options.formatter(0) == "Map" and options.formatter(1) == "Bag 1",
     "slider labels: Hidden, Map, then bag names")
 
--- Adding a bag
-local bagRowsBefore = rows[7]
+-- Adding a bag: the page changes once Options closes, never while it's drawn
+local rowsBefore = #settingsLayout.initializers
 registeredSettings.MinimapBags_bagCount:SetValue(2)
+check(#settingsLayout.initializers == rowsBefore and repairs == 0, "a new count: the open page is left alone")
+SettingsPanel:Hide()
 rows = shownRows()
-check(#rows == 1 + 2 + 4 + 1 + 4 and rows[6].data.name == "Bag 2", "a second bag: its rows after bag 1's")
-check(rows[9] ~= bagRowsBefore and rows[9].data.options.maximum == 2 and repairs == 1,
-    "the button rows are made again, up to bag 2, and the page redrawn")
-check(#settingsLayout.initializers == 3 + 2 * addon.MAX_BAGS + 1 + 4, "the old button rows are gone")
+check(#rows == 1 + 2 + 4 + 1 + 4 and rows[6].data.name == "Bag 2", "Options closed: bag 2's rows after bag 1's")
+check(rows[9].data.options.maximum == 2, "the button sliders reach bag 2")
+for _, row in ipairs(settingsLayout.initializers) do
+    check(#row.predicates == 0, "no row shown by a condition of ours (it would taint the page)")
+end
+SettingsPanel:Show()
 options = sliderOptions.MinimapBags_Lib10_BugSack
 
 -- Looks
@@ -416,7 +421,9 @@ registeredSettings.MinimapBags_LateAddonButton:SetValue(2)
 check(lateButton.parent == bags[2].panel, "a button in bag 2")
 registeredSettings.MinimapBags_bagCount:SetValue(1)
 check(MinimapBagsDB.buttonBags.LateAddonButton == 0 and lateButton.parent == Minimap, "one bag again: bag 2's button back on the map")
-check(not bags[2].button.shown and #shownRows() == 1 + 2 + 2 + 1 + 4, "bag 2 and its rows are gone")
+check(not bags[2].button.shown, "bag 2 is gone")
+SettingsPanel:Hide()
+check(#shownRows() == 1 + 2 + 2 + 1 + 4, "Options closed: so are its rows")
 
 -- The command
 SlashCmdList.MINIMAPBAGS("")

@@ -18,7 +18,7 @@ Too many addon buttons around the minimap? Put them in bags. Each bag is a butto
 [![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
 
 In Options (Esc > Options > AddOns > Minimap Bags):
-- Bags: how many (1 to 10), the side of the map they line up on
+- Bags: how many (1 to 10; a new bag's rows show once Options is reopened), the side of the map they line up on
 - Each bag: its name and its look (sacks, packs, boxes, in many colors)
 - Buttons: a slider per addon button: Hidden, Map, or one of the bags
 
