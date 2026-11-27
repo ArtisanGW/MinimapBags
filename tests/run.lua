@@ -185,13 +185,16 @@ end
 SettingsInbound = { RepairDisplay = function() repairs = repairs + 1 end }
 SettingsPanel = frame("Frame", "SettingsPanel", UIParent)
 function SettingsPanel:SetCurrentLayout(layout) self.currentLayout = layout end
+function SettingsPanel:GetCurrentLayout() return self.currentLayout end
+-- The game calls it when a setting changes on the open page, then refreshes the page.
+function SettingsPanel:CheckApplyButton() end
 local registeredSettings = {}
 MinimalSliderWithSteppersMixin = { Label = { Right = "Right" } }
 Settings = {
     VarType = { Number = "number" },
     RegisterVerticalLayoutCategory = function(name)
         settingsLayout = { name = name, initializers = {} }
-        function settingsLayout:AddInitializer(row) table.insert(self.initializers, row) end
+        function settingsLayout:AddInitializer(row) table.insert(self.initializers, row) return row end
         function settingsLayout:GetInitializers() return self.initializers end
         return { GetID = function() return 42 end }, settingsLayout
     end,
@@ -207,7 +210,7 @@ Settings = {
     end,
     SetOnValueChangedCallback = function(variable, callback) valueCallbacks[variable] = callback end,
     CreateSliderOptions = function(minimum, maximum, step)
-        local options = { minimum = minimum, maximum = maximum, step = step }
+        local options = { minValue = minimum, maxValue = maximum, steps = (maximum - minimum) / step }
         function options:SetLabelFormatter(_, formatter) self.formatter = formatter end
         return options
     end,
@@ -285,21 +288,32 @@ check(rows[5].data.setting.name == "Look" and rows[6].data.header, "then its Loo
 local bugSackSetting = registeredSettings.MinimapBags_Lib10_BugSack
 check(bugSackSetting and bugSackSetting.name == "BugSack" and bugSackSetting.default == 0, "button rows: its label, on the map by default")
 local options = sliderOptions.MinimapBags_Lib10_BugSack
-check(options.minimum == addon.HIDDEN and options.maximum == 1, "slider from Hidden to the last bag")
+check(options.minValue == addon.HIDDEN and options.maxValue == 1, "slider from Hidden to the last bag")
 check(options.formatter(-1) == "Hidden" and options.formatter(0) == "Map" and options.formatter(1) == "Bag 1",
     "slider labels: Hidden, Map, then bag names")
 
--- Adding a bag: the page changes the next time it's drawn, never while it's on screen
+-- Adding a bag: its rows join the page just before the game refreshes it
+SettingsPanel:SetCurrentLayout(settingsLayout)
 local rowsBefore = #settingsLayout.initializers
 registeredSettings.MinimapBags_bagCount:SetValue(2)
-check(#settingsLayout.initializers == rowsBefore and repairs == 0, "a new count: the open page is left alone")
+check(#settingsLayout.initializers == rowsBefore and repairs == 0, "a new count: the page isn't redrawn by us")
+SettingsPanel:CheckApplyButton()
+rows = shownRows()
+check(#rows == 1 + 2 + 4 + 1 + 2 + 4 and rows[6].data.name == "Bag 2", "before the game's refresh: bag 2's rows after bag 1's")
+check(rows[9].data.name == "All to Bag 1", "two bags: All to names bag 1")
+check(rows[11].data.options.maxValue == 2 and rows[11].data.options.steps == 3, "the button sliders reach bag 2")
+SettingsPanel:CheckApplyButton()
+check(#shownRows() == #rows, "another setting changed: no rows twice")
 SettingsPanel:SetCurrentLayout({})
-check(#settingsLayout.initializers == rowsBefore, "another page drawn: ours unchanged")
+registeredSettings.MinimapBags_bagCount:SetValue(3)
+SettingsPanel:CheckApplyButton()
+check(#shownRows() == #rows, "another page on screen: ours waits")
+SettingsPanel:SetCurrentLayout(settingsLayout)
+check(#shownRows() == #rows + 2, "our page drawn again: bag 3's rows")
+registeredSettings.MinimapBags_bagCount:SetValue(2)
 SettingsPanel:SetCurrentLayout(settingsLayout)
 rows = shownRows()
-check(#rows == 1 + 2 + 4 + 1 + 2 + 4 and rows[6].data.name == "Bag 2", "page drawn again: bag 2's rows after bag 1's")
-check(rows[9].data.name == "All to Bag 1", "two bags: All to names bag 1")
-check(rows[11].data.options.maximum == 2, "the button sliders reach bag 2")
+check(#rows == 1 + 2 + 4 + 1 + 2 + 4, "back to two bags")
 for _, row in ipairs(settingsLayout.initializers) do
     check(#row.predicates == 0, "no row shown by a condition of ours (it would taint the page)")
 end
@@ -450,7 +464,7 @@ check(not bags[2].button.shown, "bag 2 is gone")
 SettingsPanel:SetCurrentLayout(settingsLayout)
 rows = shownRows()
 check(#rows == 1 + 2 + 2 + 1 + 2 + 4 and rows[4].data.name == "Bag 1", "page drawn again: the last bag's rows are gone")
-check(rows[9].data.options.maximum == 1, "the button sliders end at bag 1")
+check(rows[9].data.options.maxValue == 1, "the button sliders end at bag 1")
 
 -- The command
 SlashCmdList.MINIMAPBAGS("")

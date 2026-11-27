@@ -4,9 +4,10 @@
 -- button found on the map that picks where it sits: on the map (the default),
 -- hidden, or in one of the bags. All to bag 1 / All to map move every button
 -- that isn't hidden.
--- A new bag count changes the rows (a bag's rows, the button sliders' range)
--- the next time the game draws the page (Options reopened, or the page picked
--- again in the list): the page is never changed while it's on screen.
+-- A new bag's rows show at once: they join the page's rows just before the
+-- game refreshes the page itself. A removed bag's rows go the next time the
+-- game draws the page (Options reopened, or the page picked again in the
+-- list): the game's refresh never takes rows away.
 -- Addon code in the game's own redraw of the page (a row shown by a condition
 -- of ours, or a redraw asked by us) taints it, and the controller's navigation
 -- then refuses to work ("Interface action failed because of an AddOn").
@@ -19,7 +20,11 @@ local buttonVariables = {}
 local buttonSettings = {}     -- the button settings, in label order
 local countSetting, sideSetting
 local lookSettings = {}       -- bag index -> its Look setting
-local rowsOutdated = false    -- a bag count, bag name or All to change since the rows were made
+local rowsOutdated = false    -- a removed bag, bag name or All to change since the rows were made
+local rowBags = 0             -- how many bags have rows on the page
+local buttonsHeader           -- the Buttons header row: new bags' rows go just above it
+local allToBagRow
+local buttonOptions           -- the button sliders' range, shared by all of them
 
 function SettingsPage.FormatPlace(value)
     local bagIndex = math.floor(value + 0.5)
@@ -77,10 +82,7 @@ local function byLabel(first, second) return first.label < second.label end
 local function registerSettings(category, foundButtons)
     countSetting = Settings.RegisterAddOnSetting(category, "MinimapBags_bagCount", "bagCount", addon.Settings(),
         Settings.VarType.Number, "Bags", 1)
-    Settings.SetOnValueChangedCallback("MinimapBags_bagCount", function()
-        addon.BagCountChanged()
-        rowsOutdated = true
-    end)
+    Settings.SetOnValueChangedCallback("MinimapBags_bagCount", addon.BagCountChanged)
     sideSetting = Settings.RegisterAddOnSetting(category, "MinimapBags_side", "side", addon.Settings(),
         Settings.VarType.Number, "Side", addon.DEFAULT_SIDE)
     Settings.SetOnValueChangedCallback("MinimapBags_side", addon.LineUpBags)
@@ -105,6 +107,38 @@ local function registerSettings(category, foundButtons)
     end
 end
 
+local function allToBagLabel()
+    return addon.BagCount() == 1 and "All to bag" or ("All to " .. addon.BagName(1))
+end
+
+-- A bag's Rename and Look rows, at that place in the page's rows.
+local function insertBagRows(initializers, position, bagIndex)
+    local renameRow
+    renameRow = CreateSettingsButtonInitializer(addon.BagName(bagIndex), "Rename",
+        function(clickedButton) askNewName(bagIndex, renameRow, clickedButton) end,
+        "Name shown on the bag.", false)
+    table.insert(initializers, position, renameRow)
+    table.insert(initializers, position + 1, Settings.CreateSliderInitializer(lookSettings[bagIndex],
+        sliderOptions(1, #addon.Bag.LOOKS, SettingsPage.FormatLook), "Icon of the bag."))
+end
+
+-- A new bag while the page is on screen: its rows go in the page's list just
+-- before the game's own refresh of the page, which then shows them (it adds
+-- new rows, but never takes rows away: a removed bag's rows wait for the page
+-- to be drawn again).
+local function addNewBagRows(layout)
+    local initializers = layout:GetInitializers()
+    for bagIndex = rowBags + 1, addon.BagCount() do
+        for position, row in ipairs(initializers) do
+            if row == buttonsHeader then insertBagRows(initializers, position, bagIndex) break end
+        end
+    end
+    rowBags = addon.BagCount()
+    buttonOptions.maxValue = rowBags
+    buttonOptions.steps = rowBags - addon.HIDDEN
+    allToBagRow.data.name = allToBagLabel()
+end
+
 -- The page's rows for the current bag count, from scratch.
 local function addRows(category, layout)
     local initializers = layout:GetInitializers()
@@ -112,31 +146,24 @@ local function addRows(category, layout)
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Bags"))
     Settings.CreateSlider(category, countSetting, sliderOptions(1, addon.MAX_BAGS, nil),
-        "How many bags. Removing one removes the last bag; its buttons go back on the map. "
-            .. "The bag rows change once this page is opened again.")
+        "How many bags. Removing one removes the last bag; its buttons go back on the map, "
+            .. "and its rows go once this page is opened again.")
     Settings.CreateSlider(category, sideSetting, sliderOptions(1, #addon.Placement.SIDES, SettingsPage.FormatSide),
         "Side of the map the bags line up on. Changing it lines up dragged bags too.")
-    for bagIndex = 1, addon.BagCount() do
-        local renameRow
-        renameRow = CreateSettingsButtonInitializer(addon.BagName(bagIndex), "Rename",
-            function(clickedButton) askNewName(bagIndex, renameRow, clickedButton) end,
-            "Name shown on the bag.", false)
-        layout:AddInitializer(renameRow)
-        Settings.CreateSlider(category, lookSettings[bagIndex],
-            sliderOptions(1, #addon.Bag.LOOKS, SettingsPage.FormatLook), "Icon of the bag.")
-    end
+    for bagIndex = 1, addon.BagCount() do insertBagRows(initializers, #initializers + 1, bagIndex) end
+    rowBags = addon.BagCount()
 
-    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Buttons"))
-    local bagLabel = addon.BagCount() == 1 and "All to bag" or ("All to " .. addon.BagName(1))
-    layout:AddInitializer(CreateSettingsButtonInitializer(bagLabel, "Move", function() moveAll(1) end,
+    buttonsHeader = layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Buttons"))
+    allToBagRow = layout:AddInitializer(CreateSettingsButtonInitializer(allToBagLabel(), "Move",
+        function() moveAll(1) end,
         "Every button below goes in " .. addon.BagName(1) .. ", except hidden ones. "
             .. "The rows show it once this page is opened again.", false))
     layout:AddInitializer(CreateSettingsButtonInitializer("All to map", "Move", function() moveAll(0) end,
         "Every button below goes back on the map, except hidden ones. "
             .. "The rows show it once this page is opened again.", false))
-    local options = sliderOptions(addon.HIDDEN, addon.BagCount(), SettingsPage.FormatPlace)
+    buttonOptions = sliderOptions(addon.HIDDEN, addon.BagCount(), SettingsPage.FormatPlace)
     for _, setting in ipairs(buttonSettings) do
-        Settings.CreateSlider(category, setting, options,
+        Settings.CreateSlider(category, setting, buttonOptions,
             "Map, hidden, or the bag its button goes in. Hidden hides only the icon.")
     end
 end
@@ -149,9 +176,14 @@ function SettingsPage.Register(foundButtons)
     Settings.RegisterAddOnCategory(category)
     -- Runs just before the game draws a page from its rows.
     hooksecurefunc(SettingsPanel, "SetCurrentLayout", function(_, shownLayout)
-        if shownLayout ~= layout or not rowsOutdated then return end
+        if shownLayout ~= layout or not (rowsOutdated or rowBags ~= addon.BagCount()) then return end
         rowsOutdated = false
         addRows(category, layout)
+    end)
+    -- The game calls it after a setting changes on the open page, just before
+    -- it refreshes the page.
+    hooksecurefunc(SettingsPanel, "CheckApplyButton", function()
+        if SettingsPanel:GetCurrentLayout() == layout and addon.BagCount() > rowBags then addNewBagRows(layout) end
     end)
 end
 
