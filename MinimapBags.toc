@@ -1,15 +1,16 @@
 ## Interface: 16001
 ## Title: Minimap Bags
-## Notes: Groups the addon buttons around the minimap into bags you name, such as one for auction house addons and one for quality of life. Each button starts on the map; pick its bag in Options. Options: /mbag.
+## Notes: Groups the addon buttons around the minimap into bags you name, such as one for auction house addons and one for quality of life. One bag to start, add more and pick each one's look in Options. Each button starts on the map; pick its bag, or hide it, in Options, or send them all to a bag at once. The bags line up on the side of the map you pick, round or square map; drag one to move it. Options: /mbag.
 ## Author: Artisan
 ## Version: @project-version@
 ## SavedVariables: MinimapBagsDB, MinimapBagsDebugDB
 ## Category: Interface
-## IconTexture: Interface\Icons\INV_Misc_Bag_08
+## IconTexture: Interface\AddOns\MinimapBags\Media\icon-64.png
 
 Scan.lua
 Members.lua
 Bag.lua
+Placement.lua
 Popup.lua
 SettingsPage.lua
 MinimapBags.lua

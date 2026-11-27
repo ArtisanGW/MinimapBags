@@ -37,7 +37,8 @@ end
 local function hookOnce(button)
     if hookedButtons[button] then return end
     hookedButtons[button] = true
-    for _, method in ipairs({ "SetPoint", "SetParent", "SetFrameStrata", "SetFrameLevel", "Show", "Hide", "SetShown" }) do
+    local methods = { "SetPoint", "SetParent", "SetFrameStrata", "SetFrameLevel", "Show", "Hide", "SetShown" }
+    for _, method in ipairs(methods) do
         hooksecurefunc(button, method, layOutItsBag)
     end
 end

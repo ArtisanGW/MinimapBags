@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Minimap Bags: the round minimap, two addon buttons left on its edge, and a
+       tied sack in front of it holding the others.
+       Palette as Alt Courier's icon: navy, teal, pastel pink, yellow and tan. -->
+  <rect x="0" y="0" width="512" height="512" fill="#15202E"/>
+
+  <!-- the minimap: a ring, with a quarter of the map's roads inside -->
+  <circle cx="214" cy="210" r="150" fill="#15202E" stroke="#5BE0C8" stroke-width="16"/>
+  <g fill="none" stroke="#5BE0C8" stroke-width="12" stroke-linecap="round" opacity="0.45">
+    <path d="M 120 160 C 170 190 200 150 250 170 C 290 186 300 230 340 236"/>
+    <path d="M 180 96 C 190 150 160 200 176 260"/>
+  </g>
+
+  <!-- two buttons still on the map's edge -->
+  <circle cx="108" cy="104" r="34" fill="#15202E" stroke="#F4A7B9" stroke-width="16"/>
+  <circle cx="64" cy="230" r="34" fill="#15202E" stroke="#F6D98B" stroke-width="16"/>
+
+  <!-- the sack: round body, tied neck, flared top -->
+  <path d="M 300 300 C 240 330 226 420 270 456 C 300 478 410 478 440 456 C 484 420 470 330 410 300 Z"
+        fill="#15202E" stroke="#D9B48F" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M 306 300 C 300 276 312 254 330 262 C 340 244 370 244 380 262 C 398 254 410 276 404 300"
+        fill="#15202E" stroke="#D9B48F" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M 300 300 H 410" stroke="#F4A7B9" stroke-width="16" stroke-linecap="round"/>
+  <!-- the buttons inside, peeking out as dots on the sack -->
+  <circle cx="320" cy="400" r="14" fill="#F6D98B"/>
+  <circle cx="390" cy="400" r="14" fill="#F4A7B9"/>
+  <circle cx="355" cy="356" r="14" fill="#5BE0C8"/>
+</svg>

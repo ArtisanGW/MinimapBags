@@ -33,7 +33,8 @@ local function fontString()
     function text:GetText() return self.value end
     function text:GetStringWidth() return #self.value * 6 end
     function text:GetStringHeight() return 12 end
-    for _, name in ipairs({ "SetPoint", "SetWidth", "SetJustifyH", "SetTexture", "SetSize" }) do text[name] = function() end end
+    function text:SetTexture(path) self.texture = path end
+    for _, name in ipairs({ "SetPoint", "SetWidth", "SetJustifyH", "SetSize" }) do text[name] = function() end end
     return text
 end
 
@@ -164,17 +165,42 @@ DEFAULT_CHAT_FRAME = { AddMessage = function() end }
 print = print
 
 local settingsLayout, sliderOptions, valueCallbacks, notified, openedCategory = nil, {}, {}, {}, nil
+local repairs = 0
+-- An initializer: shown unless one of its predicates says no.
+local function initializer(data)
+    local made = { data = data, predicates = {} }
+    function made:AddShownPredicate(predicate) table.insert(self.predicates, predicate) end
+    function made:ShouldShow()
+        for _, predicate in ipairs(self.predicates) do if not predicate() then return false end end
+        return true
+    end
+    return made
+end
+-- The rows the page shows, in order.
+local function shownRows()
+    local rows = {}
+    for _, row in ipairs(settingsLayout.initializers) do if row:ShouldShow() then rows[#rows + 1] = row end end
+    return rows
+end
+SettingsInbound = { RepairDisplay = function() repairs = repairs + 1 end }
+SettingsPanel = frame("Frame", "SettingsPanel", UIParent)
+function SettingsPanel:SetCurrentLayout(layout) self.currentLayout = layout end
+function SettingsPanel:GetCurrentLayout() return self.currentLayout end
+-- The game calls it when a setting changes on the open page, then refreshes the page.
+function SettingsPanel:CheckApplyButton() end
 local registeredSettings = {}
 MinimalSliderWithSteppersMixin = { Label = { Right = "Right" } }
 Settings = {
     VarType = { Number = "number" },
     RegisterVerticalLayoutCategory = function(name)
         settingsLayout = { name = name, initializers = {} }
-        function settingsLayout:AddInitializer(initializer) table.insert(self.initializers, initializer) end
+        function settingsLayout:AddInitializer(row) table.insert(self.initializers, row) return row end
+        function settingsLayout:GetInitializers() return self.initializers end
         return { GetID = function() return 42 end }, settingsLayout
     end,
     RegisterAddOnSetting = function(_, variable, key, settingsTable, _, name, default)
         local setting = { variable = variable, name = name, default = default }
+        if settingsTable[key] == nil then settingsTable[key] = default end    -- as the game does
         function setting:SetValue(value)
             settingsTable[key] = value
             if valueCallbacks[variable] then valueCallbacks[variable](setting, value) end
@@ -184,21 +210,26 @@ Settings = {
     end,
     SetOnValueChangedCallback = function(variable, callback) valueCallbacks[variable] = callback end,
     CreateSliderOptions = function(minimum, maximum, step)
-        local options = { minimum = minimum, maximum = maximum, step = step }
+        local options = { minValue = minimum, maxValue = maximum, steps = (maximum - minimum) / step }
         function options:SetLabelFormatter(_, formatter) self.formatter = formatter end
         return options
     end,
-    CreateSlider = function(_, setting, options)
+    CreateSliderInitializer = function(setting, options)
         sliderOptions[setting.variable] = options
-        settingsLayout:AddInitializer({ data = { setting = setting } })
+        return initializer({ setting = setting, options = options })
+    end,
+    CreateSlider = function(_, setting, options)
+        local row = Settings.CreateSliderInitializer(setting, options)
+        settingsLayout:AddInitializer(row)
+        return row
     end,
     RegisterAddOnCategory = function() end,
     OpenToCategory = function(categoryID) openedCategory = categoryID end,
     NotifyUpdate = function(variable) notified[variable] = true end,
 }
-CreateSettingsListSectionHeaderInitializer = function(name) return { header = true, data = { name = name } } end
+CreateSettingsListSectionHeaderInitializer = function(name) return initializer({ name = name, header = true }) end
 CreateSettingsButtonInitializer = function(name, buttonText, buttonClick)
-    return { data = { name = name, buttonText = buttonText, buttonClick = buttonClick } }
+    return initializer({ name = name, buttonText = buttonText, buttonClick = buttonClick })
 end
 
 -- Buttons on the map: the game's own, and addons' (one a map pin).
@@ -248,14 +279,53 @@ local lateButton = addonButton("LateAddonButton")
 check(settingsLayout == nil, "options wait for late buttons")
 for _, timer in ipairs(timers) do timer() end
 check(Scan.found.LateAddonButton == lateButton, "a button made after login is found")
-check(settingsLayout and #settingsLayout.initializers == 2 + addon.BAG_COUNT + 4, "options: two headers, a row per bag and per button")
-check(settingsLayout.initializers[2].data.name == "Bag 1" and settingsLayout.initializers[2].data.buttonText == "Rename",
-    "bag rows: named Bag 1, a Rename button")
+check(MinimapBagsDB.bagCount == 1, "one bag by default")
+local rows = shownRows()
+check(#rows == 1 + 2 + 2 + 1 + 2 + 4, "options: Bags, Side, bag 1's Rename and Look, All to bag and map, a row per button")
+check(rows[7].data.name == "All to bag" and rows[8].data.name == "All to map", "one bag: All to bag, then All to map")
+check(rows[4].data.name == "Bag 1" and rows[4].data.buttonText == "Rename", "bag rows: named Bag 1, a Rename button")
+check(rows[5].data.setting.name == "Look" and rows[6].data.header, "then its Look, then the buttons")
 local bugSackSetting = registeredSettings.MinimapBags_Lib10_BugSack
 check(bugSackSetting and bugSackSetting.name == "BugSack" and bugSackSetting.default == 0, "button rows: its label, on the map by default")
 local options = sliderOptions.MinimapBags_Lib10_BugSack
-check(options.minimum == 0 and options.maximum == addon.BAG_COUNT, "slider from the map to the last bag")
-check(options.formatter(0) == "Map" and options.formatter(2) == "Bag 2", "slider labels: Map, then bag names")
+check(options.minValue == addon.HIDDEN and options.maxValue == 1, "slider from Hidden to the last bag")
+check(options.formatter(-1) == "Hidden" and options.formatter(0) == "Map" and options.formatter(1) == "Bag 1",
+    "slider labels: Hidden, Map, then bag names")
+
+-- Adding a bag: its rows join the page just before the game refreshes it
+SettingsPanel:SetCurrentLayout(settingsLayout)
+local rowsBefore = #settingsLayout.initializers
+registeredSettings.MinimapBags_bagCount:SetValue(2)
+check(#settingsLayout.initializers == rowsBefore and repairs == 0, "a new count: the page isn't redrawn by us")
+SettingsPanel:CheckApplyButton()
+rows = shownRows()
+check(#rows == 1 + 2 + 4 + 1 + 2 + 4 and rows[6].data.name == "Bag 2", "before the game's refresh: bag 2's rows after bag 1's")
+check(rows[9].data.name == "All to Bag 1", "two bags: All to names bag 1")
+check(rows[11].data.options.maxValue == 2 and rows[11].data.options.steps == 3, "the button sliders reach bag 2")
+SettingsPanel:CheckApplyButton()
+check(#shownRows() == #rows, "another setting changed: no rows twice")
+SettingsPanel:SetCurrentLayout({})
+registeredSettings.MinimapBags_bagCount:SetValue(3)
+SettingsPanel:CheckApplyButton()
+check(#shownRows() == #rows, "another page on screen: ours waits")
+SettingsPanel:SetCurrentLayout(settingsLayout)
+check(#shownRows() == #rows + 2, "our page drawn again: bag 3's rows")
+registeredSettings.MinimapBags_bagCount:SetValue(2)
+SettingsPanel:SetCurrentLayout(settingsLayout)
+rows = shownRows()
+check(#rows == 1 + 2 + 4 + 1 + 2 + 4, "back to two bags")
+for _, row in ipairs(settingsLayout.initializers) do
+    check(#row.predicates == 0, "no row shown by a condition of ours (it would taint the page)")
+end
+options = sliderOptions.MinimapBags_Lib10_BugSack
+
+-- Looks
+check(MinimapBagsDB.bagLooks[1] == 1 and MinimapBagsDB.bagLooks[2] == 2, "each bag starts with its own look")
+check(bags[2].button.icon.texture == addon.Bag.LOOKS[2].icon, "the bag shows its look")
+registeredSettings.MinimapBags_look2:SetValue(5)
+check(bags[2].button.icon.texture == addon.Bag.LOOKS[5].icon, "a new look shows right away")
+check(sliderOptions.MinimapBags_look2.formatter(5) == "|T" .. addon.Bag.LOOKS[5].icon .. ":16|t Red sack",
+    "look labels: its icon and name")
 
 -- Defaults change nothing
 check(bugSack.parent == Minimap and goldGoal.parent == MinimapBackdrop, "by default every button stays on the map")
@@ -322,7 +392,7 @@ bugSack:SetPoint("CENTER", Minimap, "CENTER", 5, 5)
 check(bugSack.parent == Minimap and bugSack.points[2][4] == 5, "on the map, the addon moves it freely")
 
 -- Renaming
-local bagRow = settingsLayout.initializers[2]
+local bagRow = shownRows()[4]
 local row = { data = bagRow.data, Text = fontString() }
 bagRow.data.buttonClick({ GetParent = function() return row end })
 check(MinimapBagsPopup.shown and MinimapBagsPopup.editBox:GetText() == "Bag 1", "Rename: a popup with its name typed in")
@@ -340,11 +410,12 @@ check(MinimapBagsDB.bagNames[1] == nil and addon.BagName(1) == "Bag 1", "Enter w
 
 -- Moving a bag around the map
 check(not MinimapBagsDB.bagAngles[1], "a bag not dragged keeps no angle")
-local offsetX, offsetY = addon.Bag.RingOffset(200)
-check(bag1.button.points[1][2] == Minimap and math.abs(bag1.button.points[1][4] - offsetX) < 1e-9
-    and math.abs(bag1.button.points[1][5] - offsetY) < 1e-9, "bag 1 starts at 200 degrees on the ring")
-local topX, topY = addon.Bag.RingOffset(90)
-check(math.abs(topX) < 1e-9 and topY == 99 + 5, "the ring: 5 past the map's edge")
+check(MinimapBagsDB.side == 3, "bags line up at the bottom by default")
+check(bag1.button.points[1][2] == Minimap and math.abs(bag1.button.points[1][4]) < 1e-9
+    and math.abs(bag1.button.points[1][5] + 104) < 1e-9, "one bag: centered below the map, 5 past its edge")
+local squareRow = addon.Placement.Offsets(2, addon.Placement.SIDES[3], true, 198, 198)
+check(squareRow[1][1] == -16.5 and squareRow[2][1] == 16.5 and squareRow[1][2] == -116.5,
+    "square map: a straight row just past the bottom edge, bag 1 on the left")
 cursorX, cursorY = 1700, 1000
 bag1.button.scripts.OnDragStart(bag1.button)
 bag1.button.scripts.OnUpdate(bag1.button)
@@ -352,9 +423,67 @@ bag1.button.scripts.OnDragStop(bag1.button)
 check(MinimapBagsDB.bagAngles[1] == 90 and bag1.button.points[1][5] == 104, "dragged above the map: saved at 90 degrees")
 check(bag1.button.scripts.OnUpdate == nil, "the drag ends")
 
+-- Hiding a button
+registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(addon.HIDDEN)
+check(goldGoal.shown and goldGoal.parent and not isVisible(goldGoal) and goldGoal.parent.parent == nil,
+    "Hidden: under a frame that never shows, not hidden itself")
+goldGoal:SetPoint("CENTER", Minimap, "CENTER", 1, 1)
+goldGoal:Show()
+check(not isVisible(goldGoal) and goldGoal.points[1][2] == goldGoal.parent, "the addon moving or showing it: still hidden")
+registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(0)
+check(goldGoal.parent == MinimapBackdrop and isVisible(goldGoal), "back to Map: where it was")
+
+-- All to bag 1, All to map
+local function rowNamed(name)
+    for _, row in ipairs(shownRows()) do if row.data.name == name then return row end end
+end
+registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(addon.HIDDEN)
+rowNamed("All to Bag 1").data.buttonClick()
+local allInBag = true
+for name in pairs(addon.Scan.found) do
+    if name ~= "GoldGoalMinimapButton" and MinimapBagsDB.buttonBags[name] ~= 1 then allInBag = false end
+end
+check(allInBag and MinimapBagsDB.buttonBags.GoldGoalMinimapButton == addon.HIDDEN and not isVisible(goldGoal),
+    "All to bag 1: every button in bag 1, the hidden one stays hidden")
+check(storyMode.parent == bags[1].panel, "All to bag 1: moved, not only saved")
+rowNamed("All to map").data.buttonClick()
+check(MinimapBagsDB.buttonBags.StoryModeMinimapButton == 0 and storyMode.parent == Minimap and not isVisible(goldGoal),
+    "All to map: back on the map, the hidden one stays hidden")
+SettingsPanel:SetCurrentLayout(settingsLayout)
+check(rowNamed("All to map") ~= nil, "page drawn again after a move: its rows made anew")
+registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(0)
+
+-- Taking a bag away
+lateButton:Show()
+registeredSettings.MinimapBags_LateAddonButton:SetValue(2)
+check(lateButton.parent == bags[2].panel, "a button in bag 2")
+registeredSettings.MinimapBags_bagCount:SetValue(1)
+check(MinimapBagsDB.buttonBags.LateAddonButton == 0 and lateButton.parent == Minimap and isVisible(lateButton),
+    "one bag again: bag 2's button shows on the map")
+check(not bags[2].button.shown, "bag 2 is gone")
+SettingsPanel:SetCurrentLayout(settingsLayout)
+rows = shownRows()
+check(#rows == 1 + 2 + 2 + 1 + 2 + 4 and rows[4].data.name == "Bag 1", "page drawn again: the last bag's rows are gone")
+check(rows[9].data.options.maxValue == 1, "the button sliders end at bag 1")
+
 -- The command
 SlashCmdList.MINIMAPBAGS("")
 check(openedCategory == 42, "/mbag opens the options")
+
+-- Saved data from before the bag count: as many bags as were in use
+MinimapBagsDB = { buttonBags = { Lib10_BugSack = 3, StoryModeMinimapButton = -1 }, bagNames = { [2] = "Old" } }
+local createFrame, newFrames = CreateFrame, {}
+CreateFrame = function(...) local made = createFrame(...); newFrames[#newFrames + 1] = made; return made end
+local secondLoad = {}
+for line in io.lines("MinimapBags.toc") do
+    line = line:gsub("\r", "")
+    if line:match("%.lua$") and line ~= "Debug.lua" then assert(loadfile(line))("MinimapBags", secondLoad) end
+end
+CreateFrame = createFrame
+for _, made in ipairs(newFrames) do
+    if made.events.ADDON_LOADED then made.scripts.OnEvent(made, "ADDON_LOADED", "MinimapBags") end
+end
+check(MinimapBagsDB.bagCount == 3, "old saved data: bags up to the last one used")
 
 if failures > 0 then
     print(failures .. " failed")
