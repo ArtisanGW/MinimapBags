@@ -96,7 +96,7 @@ local function createRingButton(bag)
 end
 
 local function createPanel(bag)
-    local panel = CreateFrame("Frame", nil, bag.button, "TooltipBackdropTemplate")
+    local panel = CreateFrame("Frame", "MinimapBagsBag" .. bag.index .. "Panel", bag.button, "TooltipBackdropTemplate")
     panel:SetFrameStrata("HIGH")
     panel:EnableMouse(true)
     panel:Hide()

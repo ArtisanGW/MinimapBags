@@ -46,6 +46,14 @@ function addon.BagCountChanged()
     addon.Apply()
 end
 
+-- Every button that isn't hidden goes in the bag (0: back on the map).
+function addon.MoveAll(bagIndex)
+    for buttonName in pairs(addon.Scan.found) do
+        if MinimapBagsDB.buttonBags[buttonName] ~= addon.HIDDEN then MinimapBagsDB.buttonBags[buttonName] = bagIndex end
+    end
+    addon.Apply()
+end
+
 function addon.BagLook(bagIndex)
     return MinimapBagsDB.bagLooks[bagIndex] or ((bagIndex - 1) % #addon.Bag.LOOKS + 1)
 end

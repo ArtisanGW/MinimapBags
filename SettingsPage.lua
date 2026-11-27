@@ -2,9 +2,11 @@
 -- a slider for how many bags there are, one for the side of the map they line
 -- up on, a Rename button and a Look slider per bag, and a slider per addon
 -- button found on the map that picks where it sits: on the map (the default),
--- hidden, or in one of the bags.
+-- hidden, or in one of the bags. All to bag 1 / All to map move every button
+-- that isn't hidden.
 -- A new bag count changes the rows (a bag's rows, the button sliders' range)
--- once Options closes: the page is never changed while the game draws it.
+-- the next time the game draws the page (Options reopened, or the page picked
+-- again in the list): the page is never changed while it's on screen.
 -- Addon code in the game's own redraw of the page (a row shown by a condition
 -- of ours, or a redraw asked by us) taints it, and the controller's navigation
 -- then refuses to work ("Interface action failed because of an AddOn").
@@ -17,7 +19,7 @@ local buttonVariables = {}
 local buttonSettings = {}     -- the button settings, in label order
 local countSetting, sideSetting
 local lookSettings = {}       -- bag index -> its Look setting
-local rowsOutdated = false    -- the bag count changed while Options was open
+local rowsOutdated = false    -- a bag count, bag name or All to change since the rows were made
 
 function SettingsPage.FormatPlace(value)
     local bagIndex = math.floor(value + 0.5)
@@ -52,6 +54,7 @@ local function askNewName(bagIndex, initializer, clickedButton)
         buttons = {
             { text = "Save", onClick = function(typed)
                 addon.SetBagName(bagIndex, typed)
+                rowsOutdated = true
                 initializer.data.name = addon.BagName(bagIndex)
                 if row.data == initializer.data then row.Text:SetText(initializer.data.name) end
                 for _, variable in ipairs(buttonVariables) do Settings.NotifyUpdate(variable) end
@@ -59,6 +62,12 @@ local function askNewName(bagIndex, initializer, clickedButton)
             { text = CANCEL },
         },
     })
+end
+
+-- The sliders on screen keep their old place until the page is drawn again.
+local function moveAll(bagIndex)
+    addon.MoveAll(bagIndex)
+    rowsOutdated = true
 end
 
 local function byLabel(first, second) return first.label < second.label end
@@ -103,7 +112,8 @@ local function addRows(category, layout)
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Bags"))
     Settings.CreateSlider(category, countSetting, sliderOptions(1, addon.MAX_BAGS, nil),
-        "How many bags. New bag rows show after Options is reopened. Buttons in a removed bag go back on the map.")
+        "How many bags. Removing one removes the last bag; its buttons go back on the map. "
+            .. "The bag rows change once this page is opened again.")
     Settings.CreateSlider(category, sideSetting, sliderOptions(1, #addon.Placement.SIDES, SettingsPage.FormatSide),
         "Side of the map the bags line up on. Changing it lines up dragged bags too.")
     for bagIndex = 1, addon.BagCount() do
@@ -117,6 +127,13 @@ local function addRows(category, layout)
     end
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Buttons"))
+    local bagLabel = addon.BagCount() == 1 and "All to bag" or ("All to " .. addon.BagName(1))
+    layout:AddInitializer(CreateSettingsButtonInitializer(bagLabel, "Move", function() moveAll(1) end,
+        "Every button below goes in " .. addon.BagName(1) .. ", except hidden ones. "
+            .. "The rows show it once this page is opened again.", false))
+    layout:AddInitializer(CreateSettingsButtonInitializer("All to map", "Move", function() moveAll(0) end,
+        "Every button below goes back on the map, except hidden ones. "
+            .. "The rows show it once this page is opened again.", false))
     local options = sliderOptions(addon.HIDDEN, addon.BagCount(), SettingsPage.FormatPlace)
     for _, setting in ipairs(buttonSettings) do
         Settings.CreateSlider(category, setting, options,
@@ -130,8 +147,9 @@ function SettingsPage.Register(foundButtons)
     registerSettings(category, foundButtons)
     addRows(category, layout)
     Settings.RegisterAddOnCategory(category)
-    SettingsPanel:HookScript("OnHide", function()
-        if not rowsOutdated then return end
+    -- Runs just before the game draws a page from its rows.
+    hooksecurefunc(SettingsPanel, "SetCurrentLayout", function(_, shownLayout)
+        if shownLayout ~= layout or not rowsOutdated then return end
         rowsOutdated = false
         addRows(category, layout)
     end)

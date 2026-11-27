@@ -78,7 +78,9 @@ end
 -- hint line's height (0 when there is no controller UI).
 local function takeControllerButtons(first, last)
     frame.hint:SetText("")
-    if not (controllerUIOn() and type(SetOverrideBindingClick) == "function" and not InCombatLockdown()) then return 0 end
+    if not (controllerUIOn() and type(SetOverrideBindingClick) == "function" and not InCombatLockdown()) then
+        return 0
+    end
     local confirmKey, backKey = GAMEPAD_FACE_BOTTOM or "PAD1", GAMEPAD_FACE_RIGHT or "PAD2"
     ClearOverrideBindings(frame)
     SetOverrideBindingClick(frame, true, confirmKey, first:GetName(), "LeftButton")
@@ -118,7 +120,8 @@ function Popup.Show(options)
     end
     local hintHeight = takeControllerButtons(shown[1], shown[#shown])
     for index, button in ipairs(shown) do
-        button:SetPoint("BOTTOMLEFT", frame, "BOTTOM", -rowWidth / 2 + (index - 1) * (Popup.BUTTON_WIDTH + gap), 16 + hintHeight)
+        local left = -rowWidth / 2 + (index - 1) * (Popup.BUTTON_WIDTH + gap)
+        button:SetPoint("BOTTOMLEFT", frame, "BOTTOM", left, 16 + hintHeight)
     end
     frame:SetHeight(height + Popup.BUTTON_HEIGHT + 16 + hintHeight)
     frame:Show()

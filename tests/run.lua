@@ -184,6 +184,7 @@ local function shownRows()
 end
 SettingsInbound = { RepairDisplay = function() repairs = repairs + 1 end }
 SettingsPanel = frame("Frame", "SettingsPanel", UIParent)
+function SettingsPanel:SetCurrentLayout(layout) self.currentLayout = layout end
 local registeredSettings = {}
 MinimalSliderWithSteppersMixin = { Label = { Right = "Right" } }
 Settings = {
@@ -277,7 +278,8 @@ for _, timer in ipairs(timers) do timer() end
 check(Scan.found.LateAddonButton == lateButton, "a button made after login is found")
 check(MinimapBagsDB.bagCount == 1, "one bag by default")
 local rows = shownRows()
-check(#rows == 1 + 2 + 2 + 1 + 4, "options: Bags, Side, bag 1's Rename and Look, a row per button")
+check(#rows == 1 + 2 + 2 + 1 + 2 + 4, "options: Bags, Side, bag 1's Rename and Look, All to bag and map, a row per button")
+check(rows[7].data.name == "All to bag" and rows[8].data.name == "All to map", "one bag: All to bag, then All to map")
 check(rows[4].data.name == "Bag 1" and rows[4].data.buttonText == "Rename", "bag rows: named Bag 1, a Rename button")
 check(rows[5].data.setting.name == "Look" and rows[6].data.header, "then its Look, then the buttons")
 local bugSackSetting = registeredSettings.MinimapBags_Lib10_BugSack
@@ -287,18 +289,20 @@ check(options.minimum == addon.HIDDEN and options.maximum == 1, "slider from Hid
 check(options.formatter(-1) == "Hidden" and options.formatter(0) == "Map" and options.formatter(1) == "Bag 1",
     "slider labels: Hidden, Map, then bag names")
 
--- Adding a bag: the page changes once Options closes, never while it's drawn
+-- Adding a bag: the page changes the next time it's drawn, never while it's on screen
 local rowsBefore = #settingsLayout.initializers
 registeredSettings.MinimapBags_bagCount:SetValue(2)
 check(#settingsLayout.initializers == rowsBefore and repairs == 0, "a new count: the open page is left alone")
-SettingsPanel:Hide()
+SettingsPanel:SetCurrentLayout({})
+check(#settingsLayout.initializers == rowsBefore, "another page drawn: ours unchanged")
+SettingsPanel:SetCurrentLayout(settingsLayout)
 rows = shownRows()
-check(#rows == 1 + 2 + 4 + 1 + 4 and rows[6].data.name == "Bag 2", "Options closed: bag 2's rows after bag 1's")
-check(rows[9].data.options.maximum == 2, "the button sliders reach bag 2")
+check(#rows == 1 + 2 + 4 + 1 + 2 + 4 and rows[6].data.name == "Bag 2", "page drawn again: bag 2's rows after bag 1's")
+check(rows[9].data.name == "All to Bag 1", "two bags: All to names bag 1")
+check(rows[11].data.options.maximum == 2, "the button sliders reach bag 2")
 for _, row in ipairs(settingsLayout.initializers) do
     check(#row.predicates == 0, "no row shown by a condition of ours (it would taint the page)")
 end
-SettingsPanel:Show()
 options = sliderOptions.MinimapBags_Lib10_BugSack
 
 -- Looks
@@ -415,15 +419,38 @@ check(not isVisible(goldGoal) and goldGoal.points[1][2] == goldGoal.parent, "the
 registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(0)
 check(goldGoal.parent == MinimapBackdrop and isVisible(goldGoal), "back to Map: where it was")
 
+-- All to bag 1, All to map
+local function rowNamed(name)
+    for _, row in ipairs(shownRows()) do if row.data.name == name then return row end end
+end
+registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(addon.HIDDEN)
+rowNamed("All to Bag 1").data.buttonClick()
+local allInBag = true
+for name in pairs(addon.Scan.found) do
+    if name ~= "GoldGoalMinimapButton" and MinimapBagsDB.buttonBags[name] ~= 1 then allInBag = false end
+end
+check(allInBag and MinimapBagsDB.buttonBags.GoldGoalMinimapButton == addon.HIDDEN and not isVisible(goldGoal),
+    "All to bag 1: every button in bag 1, the hidden one stays hidden")
+check(storyMode.parent == bags[1].panel, "All to bag 1: moved, not only saved")
+rowNamed("All to map").data.buttonClick()
+check(MinimapBagsDB.buttonBags.StoryModeMinimapButton == 0 and storyMode.parent == Minimap and not isVisible(goldGoal),
+    "All to map: back on the map, the hidden one stays hidden")
+SettingsPanel:SetCurrentLayout(settingsLayout)
+check(rowNamed("All to map") ~= nil, "page drawn again after a move: its rows made anew")
+registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(0)
+
 -- Taking a bag away
 lateButton:Show()
 registeredSettings.MinimapBags_LateAddonButton:SetValue(2)
 check(lateButton.parent == bags[2].panel, "a button in bag 2")
 registeredSettings.MinimapBags_bagCount:SetValue(1)
-check(MinimapBagsDB.buttonBags.LateAddonButton == 0 and lateButton.parent == Minimap, "one bag again: bag 2's button back on the map")
+check(MinimapBagsDB.buttonBags.LateAddonButton == 0 and lateButton.parent == Minimap and isVisible(lateButton),
+    "one bag again: bag 2's button shows on the map")
 check(not bags[2].button.shown, "bag 2 is gone")
-SettingsPanel:Hide()
-check(#shownRows() == 1 + 2 + 2 + 1 + 4, "Options closed: so are its rows")
+SettingsPanel:SetCurrentLayout(settingsLayout)
+rows = shownRows()
+check(#rows == 1 + 2 + 2 + 1 + 2 + 4 and rows[4].data.name == "Bag 1", "page drawn again: the last bag's rows are gone")
+check(rows[9].data.options.maximum == 1, "the button sliders end at bag 1")
 
 -- The command
 SlashCmdList.MINIMAPBAGS("")
