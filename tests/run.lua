@@ -248,8 +248,8 @@ local lateButton = addonButton("LateAddonButton")
 check(settingsLayout == nil, "options wait for late buttons")
 for _, timer in ipairs(timers) do timer() end
 check(Scan.found.LateAddonButton == lateButton, "a button made after login is found")
-check(settingsLayout and #settingsLayout.initializers == 2 + addon.BAG_COUNT + 4, "options: two headers, a row per bag and per button")
-check(settingsLayout.initializers[2].data.name == "Bag 1" and settingsLayout.initializers[2].data.buttonText == "Rename",
+check(settingsLayout and #settingsLayout.initializers == 2 + 1 + addon.BAG_COUNT + 4, "options: two headers, Side, a row per bag and per button")
+check(settingsLayout.initializers[3].data.name == "Bag 1" and settingsLayout.initializers[3].data.buttonText == "Rename",
     "bag rows: named Bag 1, a Rename button")
 local bugSackSetting = registeredSettings.MinimapBags_Lib10_BugSack
 check(bugSackSetting and bugSackSetting.name == "BugSack" and bugSackSetting.default == 0, "button rows: its label, on the map by default")
@@ -322,7 +322,7 @@ bugSack:SetPoint("CENTER", Minimap, "CENTER", 5, 5)
 check(bugSack.parent == Minimap and bugSack.points[2][4] == 5, "on the map, the addon moves it freely")
 
 -- Renaming
-local bagRow = settingsLayout.initializers[2]
+local bagRow = settingsLayout.initializers[3]
 local row = { data = bagRow.data, Text = fontString() }
 bagRow.data.buttonClick({ GetParent = function() return row end })
 check(MinimapBagsPopup.shown and MinimapBagsPopup.editBox:GetText() == "Bag 1", "Rename: a popup with its name typed in")
@@ -340,11 +340,12 @@ check(MinimapBagsDB.bagNames[1] == nil and addon.BagName(1) == "Bag 1", "Enter w
 
 -- Moving a bag around the map
 check(not MinimapBagsDB.bagAngles[1], "a bag not dragged keeps no angle")
-local offsetX, offsetY = addon.Bag.RingOffset(200)
-check(bag1.button.points[1][2] == Minimap and math.abs(bag1.button.points[1][4] - offsetX) < 1e-9
-    and math.abs(bag1.button.points[1][5] - offsetY) < 1e-9, "bag 1 starts at 200 degrees on the ring")
-local topX, topY = addon.Bag.RingOffset(90)
-check(math.abs(topX) < 1e-9 and topY == 99 + 5, "the ring: 5 past the map's edge")
+check(MinimapBagsDB.side == 3, "bags line up at the bottom by default")
+check(bag1.button.points[1][2] == Minimap and math.abs(bag1.button.points[1][4]) < 1e-9
+    and math.abs(bag1.button.points[1][5] + 104) < 1e-9, "one bag: centered below the map, 5 past its edge")
+local squareRow = addon.Placement.Offsets(2, addon.Placement.SIDES[3], true, 198, 198)
+check(squareRow[1][1] == -16.5 and squareRow[2][1] == 16.5 and squareRow[1][2] == -116.5,
+    "square map: a straight row just past the bottom edge, bag 1 on the left")
 cursorX, cursorY = 1700, 1000
 bag1.button.scripts.OnDragStart(bag1.button)
 bag1.button.scripts.OnUpdate(bag1.button)

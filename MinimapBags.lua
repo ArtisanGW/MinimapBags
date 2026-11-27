@@ -2,13 +2,15 @@
 -- A vanilla addon: it uses only the game, never another addon. Its own event
 -- frame, slash command (/mbag) and saved variables (MinimapBagsDB):
 --   bagNames[bag]          the name typed for a bag (none: "Bag 1")
---   bagAngles[bag]         where the bag sits around the map, in degrees
+--   side                   the side of the map the bags line up on (Placement.SIDES)
+--   bagAngles[bag]         a dragged bag's angle around the map (none: in line)
 --   buttonBags[button]     the bag an addon's button is in (0 or none: the map)
--- Scan.lua finds the buttons, Members.lua moves them, Bag.lua draws the bags.
+-- Scan.lua finds the buttons, Members.lua moves them, Bag.lua draws the bags,
+-- Placement.lua puts them around the map.
 local ADDON, addon = ...
 
 addon.BAG_COUNT = #addon.Bag.ICONS
-local FIRST_ANGLE, ANGLE_STEP = 200, 25
+addon.DEFAULT_SIDE = 3    -- Bottom
 local SECONDS_FOR_LATE_BUTTONS = 3    -- some addons make their button a moment after login
 addon.bags = {}
 
@@ -17,6 +19,7 @@ function addon.Settings() return MinimapBagsDB end
 local function loadSettings()
     MinimapBagsDB = MinimapBagsDB or {}
     MinimapBagsDB.bagNames = MinimapBagsDB.bagNames or {}
+    MinimapBagsDB.side = MinimapBagsDB.side or addon.DEFAULT_SIDE
     MinimapBagsDB.bagAngles = MinimapBagsDB.bagAngles or {}
     MinimapBagsDB.buttonBags = MinimapBagsDB.buttonBags or {}
 end
@@ -30,11 +33,15 @@ function addon.SetBagName(bagIndex, typed)
     addon.bags[bagIndex]:Layout()
 end
 
-function addon.BagAngle(bagIndex)
-    return MinimapBagsDB.bagAngles[bagIndex] or (FIRST_ANGLE + (bagIndex - 1) * ANGLE_STEP)
-end
+function addon.BagAngle(bagIndex) return MinimapBagsDB.bagAngles[bagIndex] end
 
 function addon.SetBagAngle(bagIndex, angleDegrees) MinimapBagsDB.bagAngles[bagIndex] = angleDegrees end
+
+-- Every bag back in line, dragged ones too (a new Side in Options).
+function addon.LineUpBags()
+    MinimapBagsDB.bagAngles = {}
+    addon.Placement.Arrange()
+end
 
 -- Puts each button found where its setting says, then lays out every bag.
 function addon.Apply()

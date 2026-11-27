@@ -1,12 +1,12 @@
 -- One bag: a button on the minimap's edge, styled like the addon buttons
 -- there, and the panel it opens with the addon buttons put in it (Members).
 -- Click the bag to open or close its panel; a click anywhere else closes it,
--- and only one panel is open at a time. Drag the bag to move it around the
--- map. It shows only while one of its buttons is shown.
+-- and only one panel is open at a time. It shows only while one of its
+-- buttons is shown; Placement.lua lines the shown bags up on a side of the map.
+-- Drag a bag to take it out of the line and put it anywhere around the map.
 local _, addon = ...
 local Bag = {
     BUTTON_SIZE = 31,
-    RING_GAP = 5,          -- past the map's edge, as the addon buttons sit
     COLUMNS = 4,
     CELL_SPACING = 2,
     PADDING = 8,
@@ -22,22 +22,6 @@ addon.Bag = Bag
 local BagMixin = {}
 
 local openBag
-
--- The center of a button at angleDegrees on the ring around the map, from the
--- map's center (0 = right, 90 = top).
-function Bag.RingOffset(angleDegrees)
-    local angle = math.rad(angleDegrees)
-    local radius = Minimap:GetWidth() / 2 + Bag.RING_GAP
-    return math.cos(angle) * radius, math.sin(angle) * radius
-end
-
--- The ring angle (0 to 360) of the mouse cursor around the map's center.
-function Bag.CursorAngle()
-    local cursorX, cursorY = GetCursorPosition()
-    local scale = Minimap:GetEffectiveScale()
-    local centerX, centerY = Minimap:GetCenter()
-    return math.deg(math.atan2(cursorY / scale - centerY, cursorX / scale - centerX)) % 360
-end
 
 local function addTexture(button, layer, path, size, offsetX, offsetY)
     local texture = button:CreateTexture(nil, layer)
@@ -74,9 +58,8 @@ local function createRingButton(bag)
     button:SetScript("OnDragStart", function(self)
         GameTooltip:Hide()
         self:SetScript("OnUpdate", function()
-            local angle = Bag.CursorAngle()
-            addon.SetBagAngle(bag.index, angle)
-            bag:MoveTo(angle)
+            addon.SetBagAngle(bag.index, addon.Placement.CursorAngle())
+            addon.Placement.Arrange()
         end)
     end)
     button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
@@ -105,12 +88,11 @@ function Bag.Create(index)
     local bag = setmetatable({ index = index }, { __index = BagMixin })
     bag.button = createRingButton(bag)
     bag.panel = createPanel(bag)
-    bag:MoveTo(addon.BagAngle(index))
     return bag
 end
 
-function BagMixin:MoveTo(angleDegrees)
-    local offsetX, offsetY = Bag.RingOffset(angleDegrees)
+-- offsetX, offsetY: the bag's center from the map's center.
+function BagMixin:MoveTo(offsetX, offsetY)
     self.button:ClearAllPoints()
     self.button:SetPoint("CENTER", Minimap, "CENTER", offsetX, offsetY)
     if self.panel:IsShown() then self:AnchorPanel() end
@@ -136,7 +118,8 @@ local function byLabel(first, second)
 end
 
 -- Puts the shown buttons in a grid, in name order, sizes the panel to fit,
--- and shows the bag only while it has a shown button.
+-- and shows the bag only while it has a shown button (the bags in line move
+-- up when one comes or goes).
 function BagMixin:Layout()
     local shownButtons, cellSize = {}, Bag.BUTTON_SIZE
     for _, button in ipairs(addon.Members.InBag(self)) do
@@ -161,8 +144,10 @@ function BagMixin:Layout()
     local width = math.max(columns * cellSize, self.panel.title:GetStringWidth()) + 2 * Bag.PADDING
     self.panel:SetSize(width, top + rows * cellSize + Bag.PADDING)
 
+    local wasShown = self.button:IsShown()
     self.button:SetShown(#shownButtons > 0)
     if #shownButtons == 0 then self.panel:Hide() end
+    if self.button:IsShown() ~= wasShown then addon.Placement.Arrange() end
 end
 
 function BagMixin:Toggle()
