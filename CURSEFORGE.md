@@ -1,6 +1,6 @@
 # Summary
 
-Groups the addon buttons around the minimap into bags you name, such as one for auction house addons and one for quality of life.
+Your minimap, clear again: addon buttons tucked into named bags, each opening to the ones you need.
 
 # Categories
 
