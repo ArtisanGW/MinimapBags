@@ -10,6 +10,16 @@
 --                          HIDDEN: hidden)
 -- Scan.lua finds the buttons, Members.lua moves them, Bag.lua draws the bags,
 -- Placement.lua puts them around the map.
+--
+-- Files, one job each (in the .toc's load order):
+--   Scan.lua          finds the addon buttons around the minimap
+--   Members.lua       moves a button into a bag and back
+--   Bag.lua           one bag: its button on the minimap's edge and its panel
+--   Placement.lua     lines up the bags on one side of the minimap
+--   Popup.lua         a popup in the game's style
+--   SettingsPage.lua  the options page
+--   MinimapBags.lua   saved settings, events, /mbag
+--   Debug.lua         development builds only: lists the minimap's frames
 local ADDON, addon = ...
 
 addon.MAX_BAGS = 10
