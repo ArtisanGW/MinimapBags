@@ -1,6 +1,6 @@
 # Summary
 
-Groups the addon buttons around the minimap into bags you name and style, such as one for auction addons and one for quests.
+Groups the addon buttons around the minimap into bags you name, such as one for auction house addons and one for quality of life.
 
 # Categories
 
