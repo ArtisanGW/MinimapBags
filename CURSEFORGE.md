@@ -9,7 +9,7 @@ Groups the addon buttons around the minimap into bags you name, such as one for 
 
 # License
 
-All Rights Reserved
+GNU General Public License version 3 (GPLv3)
 
 # Description
 
@@ -44,5 +44,3 @@ It's a simple tool with no dependencies:
 - Hidden only hides a button's icon: its addon keeps running
 - Buttons that can't be dragged around the map (such as map pins) stay on the map
 - Commands: /mbag
-
-The code is **NOT FREE** to copy: reach out to me if you want to use it.
