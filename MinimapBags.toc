@@ -5,16 +5,16 @@
 ## Version: @project-version@
 ## SavedVariables: MinimapBagsDB, MinimapBagsDebugDB
 ## Category: Interface
-## IconTexture: Interface\AddOns\MinimapBags\Media\icon-64.png
+## IconTexture: Interface\AddOns\MinimapBags\Code\Media\icon-64.png
 
-Scan.lua
-Members.lua
-Bag.lua
-Placement.lua
-Popup.lua
-SettingsPage.lua
-MinimapBags.lua
+Code/Scan.lua
+Code/Members.lua
+Code/Bag.lua
+Code/Placement.lua
+Code/Popup.lua
+Code/SettingsPage.lua
+Code/MinimapBags.lua
 
 #@do-not-package@
-Debug.lua
+Code/Debug.lua
 #@end-do-not-package@

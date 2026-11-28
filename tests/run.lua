@@ -253,9 +253,9 @@ local secureButton = addonButton("SecureAddonButton"); secureButton.protected = 
 
 local addon = {}
 for line in io.lines("MinimapBags.toc") do
-    line = line:gsub("\r", "")
+    line = line:gsub("\r", ""):gsub("\\", "/")
     -- Debug.lua is never in the release (do-not-package): only the shipped files.
-    if line:match("%.lua$") and line ~= "Debug.lua" then assert(loadfile(line))("MinimapBags", addon) end
+    if line:match("%.lua$") and line ~= "Code/Debug.lua" then assert(loadfile(line))("MinimapBags", addon) end
 end
 fireEvent("ADDON_LOADED", "MinimapBags")
 fireEvent("PLAYER_ENTERING_WORLD")
@@ -476,8 +476,8 @@ local createFrame, newFrames = CreateFrame, {}
 CreateFrame = function(...) local made = createFrame(...); newFrames[#newFrames + 1] = made; return made end
 local secondLoad = {}
 for line in io.lines("MinimapBags.toc") do
-    line = line:gsub("\r", "")
-    if line:match("%.lua$") and line ~= "Debug.lua" then assert(loadfile(line))("MinimapBags", secondLoad) end
+    line = line:gsub("\r", ""):gsub("\\", "/")
+    if line:match("%.lua$") and line ~= "Code/Debug.lua" then assert(loadfile(line))("MinimapBags", secondLoad) end
 end
 CreateFrame = createFrame
 for _, made in ipairs(newFrames) do
