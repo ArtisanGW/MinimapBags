@@ -15,7 +15,7 @@ GNU General Public License version 3 (GPLv3)
 
 Too many addon buttons around the minimap? Put them in bags. Each bag is a button on the edge of the map; click it to open a panel with its addons' buttons, which work as before.
 
-[![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
+[![Support me on Ko-fi](https://raw.githubusercontent.com/ArtisanGW/assets/main/kofi-button.png)](https://ko-fi.com/artisangw)
 
 ## Why Minimap Bags
 
