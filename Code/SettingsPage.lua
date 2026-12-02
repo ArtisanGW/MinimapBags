@@ -21,7 +21,7 @@ local buttonSettings = {}     -- the button settings, in label order
 local countSetting, sideSetting
 local lookSettings = {}       -- bag index -> its Look setting
 local rowsOutdated = false    -- a removed bag, bag name or All to change since the rows were made
-local bagsWithRows = 0             -- how many bags have rows on the page
+local bagsWithRows = 0        -- how many bags have rows on the page
 local buttonsHeader           -- the Buttons header row: new bags' rows go just above it
 local allToBagRow
 local buttonOptions           -- the button sliders' range, shared by all of them
