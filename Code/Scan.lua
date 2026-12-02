@@ -44,11 +44,12 @@ end
 -- BugSack, "StoryModeMinimapButton" gives StoryMode. When an addon has that
 -- folder name, its title from the AddOns list is used ("Story Mode").
 function Scan.Label(buttonName)
-    local short = buttonName:gsub("^%a+%d+_", "")
-    short = short:gsub("_?[Mm]ini[Mm]ap[Bb]utton$", ""):gsub("_?[Mm]ini[Mm]ap$", ""):gsub("_?[Bb]utton$", "")
-    if short == "" then short = buttonName end
-    if not C_AddOns.DoesAddOnExist(short) then return short end
-    local _, title = C_AddOns.GetAddOnInfo(short)
-    if title == "" then return short end
+    -- A library's prefix ("Lib10_") off the front, "MinimapButton" and the like off the end.
+    local shortName = buttonName:gsub("^%a+%d+_", "")
+    shortName = shortName:gsub("_?[Mm]ini[Mm]ap[Bb]utton$", ""):gsub("_?[Mm]ini[Mm]ap$", ""):gsub("_?[Bb]utton$", "")
+    if shortName == "" then shortName = buttonName end
+    if not C_AddOns.DoesAddOnExist(shortName) then return shortName end
+    local _, title = C_AddOns.GetAddOnInfo(shortName)
+    if title == "" then return shortName end
     return stripColors(title)
 end
