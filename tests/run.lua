@@ -116,7 +116,7 @@ local function frame(objectType, name, parent)
     function fake:SetText(value) text = value or "" end
     function fake:GetText() return text end
     for _, method in ipairs({ "RegisterForClicks", "RegisterForDrag", "SetHighlightTexture", "EnableMouse",
-        "SetToplevel", "SetAllPoints", "SetAutoFocus", "SetFocus" }) do
+        "SetToplevel", "SetAllPoints", "SetAutoFocus", "SetFocus", "ClearFocus" }) do
         fake[method] = function() end
     end
     if parent then fake:SetParent(parent) end
@@ -160,6 +160,19 @@ GameTooltip.SetOwner, GameTooltip.AddLine = function() end, function() end
 GRAY_FONT_COLOR = { GetRGB = function() return 0.5, 0.5, 0.5 end }
 CANCEL = "Cancel"
 InCombatLockdown = function() return false end
+-- The game's secure wrap: its snippet runs before the button's own click, in a
+-- fight too (the popup's buttons are protected); owner:ClearBindings() lets the
+-- header's override bindings go (clearWrapOwnerBindings, set by the controller test).
+local clearWrapOwnerBindings = function() end
+SecureHandlerWrapScript = function(button, script, _, preBody)
+    local ownScript = button.scripts[script]
+    button.scripts[script] = function(self, ...)
+        local snippet = assert(loadstring(preBody))
+        setfenv(snippet, { owner = { ClearBindings = function() clearWrapOwnerBindings() end } })
+        snippet()
+        ownScript(self, ...)
+    end
+end
 SlashCmdList = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function() end }
 print = print
@@ -421,6 +434,7 @@ local boundKeys = {}
 InputUtil = { IsGamepadUIEnabled = function() return true end }
 SetOverrideBindingClick = function(_, _, key, buttonName) boundKeys[key] = buttonName end
 ClearOverrideBindings = function() boundKeys = {} end
+clearWrapOwnerBindings = function() boundKeys = {} end
 local saved = 0
 local function showPopup()
     addon.Popup.Show({ text = "Name", input = true,
@@ -431,12 +445,21 @@ check(boundKeys.PAD1 == "MinimapBagsPopupButton1" and boundKeys.PAD2 == "Minimap
     "controller UI: A and B click the popup's buttons")
 local inCombat = true
 InCombatLockdown = function() return inCombat end
-MinimapBagsPopupButton2:Click()
-MinimapBagsPopupButton1:Click()   -- A, pressed in the fight, on the closed popup
-check(saved == 0, "closed in a fight: A on the closed popup saves nothing")
+MinimapBagsPopupButton2:Click()   -- B, pressed in the fight
+check(next(boundKeys) == nil, "B in a fight: A and B are the game's again at once")
+check(MinimapBagsPopup.shown, "the popup (protected) stays until the fight ends")
+MinimapBagsPopupButton1:Click()   -- the mouse on the popup still on screen
+check(saved == 0, "closed in a fight: the closed popup saves nothing")
 inCombat = false
 fireEvent("PLAYER_REGEN_ENABLED")
-check(next(boundKeys) == nil, "the fight over: A and B are the game's again")
+check(not MinimapBagsPopup.shown, "the fight over: it closes")
+inCombat = true
+showPopup()
+check(not MinimapBagsPopup.shown, "asked for in a fight: not shown yet")
+inCombat = false
+fireEvent("PLAYER_REGEN_ENABLED")
+check(MinimapBagsPopup.shown, "the fight over: it opens")
+MinimapBagsPopupButton2:Click()
 InputUtil = nil
 
 -- Moving a bag around the map
