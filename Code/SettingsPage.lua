@@ -21,7 +21,7 @@ local buttonSettings = {}     -- the button settings, in label order
 local countSetting, sideSetting
 local lookSettings = {}       -- bag index -> its Look setting
 local rowsOutdated = false    -- a removed bag, bag name or All to change since the rows were made
-local rowBags = 0             -- how many bags have rows on the page
+local bagsWithRows = 0             -- how many bags have rows on the page
 local buttonsHeader           -- the Buttons header row: new bags' rows go just above it
 local allToBagRow
 local buttonOptions           -- the button sliders' range, shared by all of them
@@ -128,14 +128,14 @@ end
 -- to be drawn again).
 local function addNewBagRows(layout)
     local initializers = layout:GetInitializers()
-    for bagIndex = rowBags + 1, addon.BagCount() do
+    for bagIndex = bagsWithRows + 1, addon.BagCount() do
         for position, row in ipairs(initializers) do
             if row == buttonsHeader then insertBagRows(initializers, position, bagIndex) break end
         end
     end
-    rowBags = addon.BagCount()
-    buttonOptions.maxValue = rowBags
-    buttonOptions.steps = rowBags - addon.HIDDEN
+    bagsWithRows = addon.BagCount()
+    buttonOptions.maxValue = bagsWithRows
+    buttonOptions.steps = bagsWithRows - addon.HIDDEN
     allToBagRow.data.name = allToBagLabel()
 end
 
@@ -151,7 +151,7 @@ local function addRows(category, layout)
     Settings.CreateSlider(category, sideSetting, sliderOptions(1, #addon.Placement.SIDES, SettingsPage.FormatSide),
         "Side of the map the bags line up on. Changing it lines up dragged bags too.")
     for bagIndex = 1, addon.BagCount() do insertBagRows(initializers, #initializers + 1, bagIndex) end
-    rowBags = addon.BagCount()
+    bagsWithRows = addon.BagCount()
 
     buttonsHeader = layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Buttons"))
     allToBagRow = layout:AddInitializer(CreateSettingsButtonInitializer(allToBagLabel(), "Move",
@@ -175,14 +175,14 @@ function SettingsPage.Register(foundButtons)
     addRows(category, layout)
     -- Runs just before the game draws a page from its rows.
     hooksecurefunc(SettingsPanel, "SetCurrentLayout", function(_, shownLayout)
-        if shownLayout ~= layout or not (rowsOutdated or rowBags ~= addon.BagCount()) then return end
+        if shownLayout ~= layout or not (rowsOutdated or bagsWithRows ~= addon.BagCount()) then return end
         rowsOutdated = false
         addRows(category, layout)
     end)
     -- The game calls it after a setting changes on the open page, just before
     -- it refreshes the page.
     hooksecurefunc(SettingsPanel, "CheckApplyButton", function()
-        if SettingsPanel:GetCurrentLayout() == layout and addon.BagCount() > rowBags then addNewBagRows(layout) end
+        if SettingsPanel:GetCurrentLayout() == layout and addon.BagCount() > bagsWithRows then addNewBagRows(layout) end
     end)
 end
 
