@@ -32,17 +32,18 @@ function addon.Settings() return MinimapBagsDB end
 
 local function loadSettings()
     MinimapBagsDB = MinimapBagsDB or {}
-    MinimapBagsDB.bagNames = MinimapBagsDB.bagNames or {}
-    MinimapBagsDB.bagLooks = MinimapBagsDB.bagLooks or {}
-    MinimapBagsDB.side = MinimapBagsDB.side or addon.DEFAULT_SIDE
-    MinimapBagsDB.bagAngles = MinimapBagsDB.bagAngles or {}
-    MinimapBagsDB.buttonBags = MinimapBagsDB.buttonBags or {}
+    local settings = MinimapBagsDB
+    settings.bagNames = settings.bagNames or {}
+    settings.bagLooks = settings.bagLooks or {}
+    settings.side = settings.side or addon.DEFAULT_SIDE
+    settings.bagAngles = settings.bagAngles or {}
+    settings.buttonBags = settings.buttonBags or {}
     -- Before bagCount there were always 4 bags: keep the ones in use.
-    if not MinimapBagsDB.bagCount then
+    if not settings.bagCount then
         local count = 1
-        for _, bagIndex in pairs(MinimapBagsDB.buttonBags) do count = math.max(count, bagIndex) end
-        for bagIndex in pairs(MinimapBagsDB.bagNames) do count = math.max(count, bagIndex) end
-        MinimapBagsDB.bagCount = math.min(count, addon.MAX_BAGS)
+        for _, bagIndex in pairs(settings.buttonBags) do count = math.max(count, bagIndex) end
+        for bagIndex in pairs(settings.bagNames) do count = math.max(count, bagIndex) end
+        settings.bagCount = math.min(count, addon.MAX_BAGS)
     end
 end
 
