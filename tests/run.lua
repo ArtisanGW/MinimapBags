@@ -415,6 +415,30 @@ MinimapBagsPopup.editBox:SetText("")
 MinimapBagsPopup.editBox.scripts.OnEnterPressed(MinimapBagsPopup.editBox)
 check(MinimapBagsDB.bagNames[1] == nil and addon.BagName(1) == "Bag 1", "Enter with no name: back to Bag 1")
 
+-- The popup on the controller UI: A and B click its buttons while it's open,
+-- and go back to the game once it closes, after the fight if it closed in one.
+local boundKeys = {}
+InputUtil = { IsGamepadUIEnabled = function() return true end }
+SetOverrideBindingClick = function(_, _, key, buttonName) boundKeys[key] = buttonName end
+ClearOverrideBindings = function() boundKeys = {} end
+local saved = 0
+local function showPopup()
+    addon.Popup.Show({ text = "Name", input = true,
+        buttons = { { text = "Save", onClick = function() saved = saved + 1 end }, { text = "Cancel" } } })
+end
+showPopup()
+check(boundKeys.PAD1 == "MinimapBagsPopupButton1" and boundKeys.PAD2 == "MinimapBagsPopupButton2",
+    "controller UI: A and B click the popup's buttons")
+local inCombat = true
+InCombatLockdown = function() return inCombat end
+MinimapBagsPopupButton2:Click()
+MinimapBagsPopupButton1:Click()   -- A, pressed in the fight, on the closed popup
+check(saved == 0, "closed in a fight: A on the closed popup saves nothing")
+inCombat = false
+fireEvent("PLAYER_REGEN_ENABLED")
+check(next(boundKeys) == nil, "the fight over: A and B are the game's again")
+InputUtil = nil
+
 -- Moving a bag around the map
 check(not MinimapBagsDB.bagAngles[1], "a bag not dragged keeps no angle")
 check(MinimapBagsDB.side == 3, "bags line up at the bottom by default")
