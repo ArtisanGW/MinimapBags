@@ -223,6 +223,13 @@ Settings = {
         settingsLayout:AddInitializer(row)
         return row
     end,
+    -- SettingsGroup.lua: the page goes under its system's row
+    RegisterVerticalLayoutSubcategory = function(row, name)
+        local category, layout = Settings.RegisterVerticalLayoutCategory(name)
+        category.row = row
+        return category, layout
+    end,
+    RegisterInitializer = function() end,
     RegisterAddOnCategory = function() end,
     OpenToCategory = function(categoryID) openedCategory = categoryID end,
     NotifyUpdate = function(variable) notified[variable] = true end,

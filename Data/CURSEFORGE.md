@@ -27,7 +27,7 @@ Other button collectors put every addon button in one bar or one menu. Minimap B
 
 ## How it works
 
-In Options (Esc > Options > AddOns > Minimap Bags):
+In Options (Esc > Options > AddOns > Interface > Minimap Bags):
 - Bags: how many (1 to 10; removing one removes the last bag, and its buttons go back on the map), the side of the map they line up on
 - Each bag: its name and its look (sacks, packs, boxes, in many colors)
 - Buttons: All to bag and All to map move every button at once (hidden ones stay hidden), then a slider per addon button: Hidden, Map, or one of the bags

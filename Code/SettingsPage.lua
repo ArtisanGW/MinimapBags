@@ -1,4 +1,4 @@
--- The options page (Esc > Options > AddOns > Minimap Bags), controller-safe:
+-- The options page (Esc > Options > AddOns > Interface > Minimap Bags), controller-safe:
 -- a slider for how many bags there are, one for the side of the map they line
 -- up on, a Rename button and a Look slider per bag, and a slider per addon
 -- button found on the map that picks where it sits: on the map (the default),
@@ -169,11 +169,10 @@ local function addRows(category, layout)
 end
 
 function SettingsPage.Register(foundButtons)
-    local category, layout = Settings.RegisterVerticalLayoutCategory("Minimap Bags")
+    local category, layout = addon.SettingsGroup.Register("Interface", "Minimap Bags")
     SettingsPage.category = category
     registerSettings(category, foundButtons)
     addRows(category, layout)
-    Settings.RegisterAddOnCategory(category)
     -- Runs just before the game draws a page from its rows.
     hooksecurefunc(SettingsPanel, "SetCurrentLayout", function(_, shownLayout)
         if shownLayout ~= layout or not (rowsOutdated or rowBags ~= addon.BagCount()) then return end

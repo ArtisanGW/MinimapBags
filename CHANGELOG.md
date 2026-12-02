@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Options > AddOns: the settings page is now under Interface, with our other interface addons, so the list stays short
+
 ## 1.0.0
 
 First release.

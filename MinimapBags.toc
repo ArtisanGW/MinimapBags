@@ -7,6 +7,7 @@
 ## Category: Interface
 ## IconTexture: Interface\AddOns\MinimapBags\Code\Media\icon-64.png
 
+Code/SettingsGroup.lua
 Code/Scan.lua
 Code/Members.lua
 Code/Bag.lua
