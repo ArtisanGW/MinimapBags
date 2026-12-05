@@ -1,3 +1,0 @@
-01_minimap-bags.png: Bags you name, each with its look
-02_bag-open.png: Click one: its addons' buttons
-03_bags-bottom.png: On the side you pick
