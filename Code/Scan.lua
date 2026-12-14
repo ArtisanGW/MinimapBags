@@ -1,8 +1,6 @@
--- Finds the addon buttons around the minimap. One is a named Button made by an
--- addon (its global name isn't secure: the game's own are), child of Minimap,
--- MinimapBackdrop or MinimapCluster, that can be clicked and dragged around
--- the map. Map pins (quest or gathering spots) can't be dragged, so they stay.
--- Unnamed buttons are left alone: nothing tells an addon's from the game's.
+-- Addon buttons: named (insecure global name: the game's are secure), clickable
+-- and draggable children of Minimap/MinimapBackdrop/MinimapCluster. Map pins
+-- can't be dragged; unnamed buttons can't be told from the game's: both stay.
 local _, addon = ...
 local Scan = { found = {} }
 addon.Scan = Scan
@@ -44,7 +42,7 @@ end
 -- BugSack, "StoryModeMinimapButton" gives StoryMode. When an addon has that
 -- folder name, its title from the AddOns list is used ("Story Mode").
 function Scan.Label(buttonName)
-    -- A library's prefix ("Lib10_") off the front, "MinimapButton" and the like off the end.
+    -- Library prefix ("Lib10_") off the front, "MinimapButton" etc. off the end
     local shortName = buttonName:gsub("^%a+%d+_", "")
     shortName = shortName:gsub("_?[Mm]ini[Mm]ap[Bb]utton$", ""):gsub("_?[Mm]ini[Mm]ap$", ""):gsub("_?[Bb]utton$", "")
     if shortName == "" then shortName = buttonName end

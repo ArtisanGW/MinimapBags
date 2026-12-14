@@ -1,11 +1,6 @@
--- Moves an addon's button into a bag and back onto the map. Before the first
--- move it keeps where the button was (parent, anchors, strata, level, and
--- whether those two are fixed), so PutBack restores exactly that. In a bag,
--- strata and level aren't fixed: a fixed one stayed under the panel. While the button is in a bag, its addon may
--- still move it (a drag, a profile change): post-hooks on SetPoint,
--- SetParent, SetFrameStrata and SetFrameLevel put it back in its bag, and on Show, Hide and SetShown lay the bag
--- out again (hooks on the methods: OnShow and OnHide don't fire while the
--- panel is closed). The hooks stay after PutBack and then do nothing.
+-- Moves a button into a bag and back; PutBack restores its saved place. In a
+-- bag strata/level are unfixed (else it stays under the panel). Method hooks
+-- re-home it and relayout (OnShow/OnHide don't fire while the panel is closed).
 local _, addon = ...
 local Members = {}
 addon.Members = Members
@@ -13,7 +8,7 @@ addon.Members = Members
 local bagOfButton = {}       -- button -> the bag it's in
 local originalState = {}     -- button -> where it was on the map
 local hookedButtons = {}
-local placing = false        -- our own SetPoint/SetParent calls, not the addon's
+local placing = false        -- our own SetPoint/SetParent, not the addon's
 
 local function rememberOriginalState(button)
     local points = {}

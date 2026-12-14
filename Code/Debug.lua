@@ -1,20 +1,6 @@
--- Debug only, not in the release zip (.pkgmeta ignore, toc do-not-package).
--- Lists every frame on the minimap (children of Minimap, MinimapBackdrop and
--- MinimapCluster) with what Minimap Bags looks at to pick an addon's button,
--- and keeps the list in MinimapBagsDebugDB, written to disk on /reload.
---   /mbag debug    prints the list again
--- Once per RUN_ID, after login, a check runs on its own: with 2 bags for a
--- moment, the first button found is hidden and the others split between
--- bag 1 and bag 2, bag 1 opens, a screenshot is taken, bag 2 is removed (its
--- buttons should show on the map), All to bag 1 runs (the hidden one stays
--- hidden), then the bag count and every button go back where their settings say. It also lists the looks
--- whose icon the game lacks. A hidden interface (Alt-Z) shows for the
--- screenshot and hides again. The findings are in MinimapBagsDebugDB.check;
--- a box with a Reload button (writes them to disk) and the ready-check chime
--- end it.
--- A watch runs from login on, into MinimapBagsDebugDB.watch: each change of the
--- row the controller is on (SmartNavigation), every refused action, and the
--- game's "Interface action failed" message with the stack that printed it.
+-- Debug only, never released. Lists minimap frames into MinimapBagsDebugDB
+-- (/mbag debug), runs a bag check once per RUN_ID, and watches controller rows
+-- and refused actions ("Interface action failed" with its stack).
 local _, addon = ...
 local Debug = { SECONDS_AFTER_LOGIN = 3, SECONDS_BEFORE_CHECK = 5, SECONDS_PER_STEP = 1, RUN_ID = 7 }
 addon.Debug = Debug

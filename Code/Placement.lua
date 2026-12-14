@@ -1,17 +1,14 @@
--- Lines up the shown bags on one side of the minimap (Options: Side), bag 1
--- first, centered on that side. On a round map they follow its ring, where the
--- addon buttons sit; on a square map they stand in a straight row just past
--- its edge. A dragged bag leaves the line: it keeps its angle around the map,
--- on the ring or on the square's edge, and the others close up.
+-- Lines up the shown bags centered on one side of the minimap: on the ring of a
+-- round map, in a row past the edge of a square one. A dragged bag keeps its
+-- own angle around the map and the others close up.
 local _, addon = ...
 local Placement = {
     BAG_GAP = 2,          -- between two bags
     RING_GAP = 5,         -- round map: past its edge, as the addon buttons sit
     EDGE_GAP = 2,         -- square map: between its edge and the bags
-    -- For each side: the way out of the map (outX, outY), the way bag 1 to the
-    -- last go along it (alongX, alongY: left to right, top to bottom), and on
-    -- a round map the side's angle and which way the angle turns from bag to
-    -- bag (-1: clockwise).
+    -- Per side: out of the map (outX, outY), bag 1 to last along it (alongX,
+    -- alongY: left to right, top to bottom); round map: the side's angle and
+    -- its turn per bag (-1: clockwise).
     SIDES = {
         { name = "Top", outX = 0, outY = 1, alongX = 1, alongY = 0, ringAngle = 90, ringTurn = -1 },
         { name = "Right", outX = 1, outY = 0, alongX = 0, alongY = -1, ringAngle = 0, ringTurn = -1 },

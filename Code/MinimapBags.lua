@@ -1,31 +1,13 @@
--- Minimap Bags
--- A vanilla addon: it uses only the game, never another addon. Its own event
--- frame, slash command (/mbag) and saved variables (MinimapBagsDB):
---   bagCount               how many bags there are (1 to MAX_BAGS)
---   bagNames[bag]          the name typed for a bag (none: "Bag 1")
---   bagLooks[bag]          the bag's look, an index in Bag.LOOKS
---   side                   the side of the map the bags line up on (Placement.SIDES)
---   bagAngles[bag]         a dragged bag's angle around the map (none: in line)
---   buttonBags[button]     the bag an addon's button is in (0 or none: the map,
---                          HIDDEN: hidden)
--- Scan.lua finds the buttons, Members.lua moves them, Bag.lua draws the bags,
--- Placement.lua puts them around the map.
---
--- Files, one job each (in the .toc's load order):
---   Scan.lua          finds the addon buttons around the minimap
---   Members.lua       moves a button into a bag and back
---   Bag.lua           one bag: its button on the minimap's edge and its panel
---   Placement.lua     lines up the bags on one side of the minimap
---   Popup.lua         a popup in the game's style
---   SettingsPage.lua  the options page
---   MinimapBags.lua   saved settings, events, /mbag
---   Debug.lua         development builds only: lists the minimap's frames
+-- Minimap Bags (vanilla: uses only the game). Events, /mbag, MinimapBagsDB:
+-- bagCount, bagNames, bagLooks (Bag.LOOKS), side, bagAngles (dragged), and
+-- buttonBags[button] (0 or nil: on the map, HIDDEN: hidden).
 local ADDON, addon = ...
 
 addon.MAX_BAGS = 10
 addon.HIDDEN = -1
 addon.DEFAULT_SIDE = 3    -- Bottom
-local SECONDS_FOR_LATE_BUTTONS = 3    -- some addons make their button a moment after login
+-- Some addons make their button a moment after login.
+local SECONDS_FOR_LATE_BUTTONS = 3
 addon.bags = {}
 
 function addon.Settings() return MinimapBagsDB end

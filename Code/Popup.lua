@@ -1,37 +1,14 @@
--- A popup that looks like the game's own: its dialog border (DialogBorderTemplate,
--- the frame of the game's popups), its fonts and buttons. A message, an optional
--- line to type in, and one or two buttons.
---   addon.Popup.Show({ text = "...", input = true, inputText = "typed already",
---       buttons = { { text = "Add", onClick = function(typed) end }, { text = "Cancel" } } })
--- A button without onClick just closes the popup. Enter in the line to type
--- in clicks the first button.
---
--- On the controller UI, while it's open, the controller's bottom face button (A)
--- clicks the first button and the right one (B) the last, through the popup's own
--- override bindings, cleared when it closes (after the fight, if closed in one).
--- It's our own frame, not the game's StaticPopup (shared windows the controller
--- steers: our code in them breaks its navigation).
---
--- The popup's buttons are protected (to let A and B go in a fight, below), and so
--- is the popup: it can't be shown or hidden in a fight. Asked for in one, it
--- opens once the fight is over; closed in one, it closes then.
--- A and B are let go at once, also in a fight, where addon code can't clear
--- bindings (ClearOverrideBindings is blocked): the popup is a secure handler
--- header (SecureHandlerBaseTemplate), and each button's click first runs
--- owner:ClearBindings() in the game's restricted environment
--- (SecureHandlerWrapScript, SecureHandlers.lua:602; HANDLE:ClearBindings,
--- RestrictedFrames.lua:537, forever branch). That only runs for a protected
--- button clicked by the player (mouse or bound key), so the buttons are
--- protected (SecureFrameTemplate). Else A, often Jump, would click the popup's
--- button until the fight ends. Escape or Popup.Hide() in a fight is addon code:
--- the popup, A and B stay until the fight ends.
+-- Popup.Show({ text, input, inputText, buttons = { { text, onClick(typed) } }})
+-- Own frame, not StaticPopup (our code there breaks controller nav). A/B binds
+-- clear in a secure WrapScript on click: ClearOverrideBindings fails in fights.
 local _, addon = ...
 
 local Popup = { WIDTH = 440, BUTTON_WIDTH = 170, BUTTON_HEIGHT = 24, BUTTONS = 2, HINT_HEIGHT = 18 }
 addon.Popup = Popup
 
 local frame                -- the popup, built on its first show
-local combatEndFrame       -- waits for the fight to end to close or show the popup
+-- Waits for the fight to end to close or show the popup.
+local combatEndFrame
 local hideAfterCombat      -- closed in a fight: it hides when the fight ends
 local pendingOptions       -- the options of a popup asked for in a fight
 
@@ -60,7 +37,8 @@ end
 -- Closes the popup, or in a fight once it's over.
 local function hidePopup()
     if not frame then return end
-    frame.editBox:ClearFocus()   -- the keys go back to the game now, also in a fight
+    -- The keys go back to the game now, also in a fight.
+    frame.editBox:ClearFocus()
     if InCombatLockdown() then
         hideAfterCombat = true
         waitForCombatEnd()
@@ -73,8 +51,8 @@ end
 -- the typed line. Addon code calls this, never button:Click(): the secure wrap
 -- on the click errors when insecure code clicks.
 local function clickButton(button)
-    -- Closed in a fight, it stays on screen until the fight ends: a second click
-    -- (the mouse) answers nothing more.
+    -- Closed in a fight, it stays on screen until the fight ends: a second
+    -- click (the mouse) answers nothing more.
     if hideAfterCombat then return end
     local onClick, typed = button.onClick, frame.editBox:GetText()
     hidePopup()
@@ -118,7 +96,8 @@ local function build()
     frame:SetToplevel(true)
     frame:EnableMouse(true)
     frame:SetWidth(Popup.WIDTH)
-    frame:SetPoint("TOP", UIParent, "TOP", 0, -135)   -- where the game's popups open
+    -- Where the game's popups open.
+    frame:SetPoint("TOP", UIParent, "TOP", 0, -135)
     frame.Border = CreateFrame("Frame", nil, frame, "DialogBorderTemplate")
     frame.Border:SetAllPoints()
 
@@ -175,7 +154,8 @@ function Popup.Show(options)
         waitForCombatEnd()
         return false
     end
-    hideAfterCombat = false   -- shown again: a close waiting for the fight's end is off
+    -- Shown again: a close waiting for the fight's end is off.
+    hideAfterCombat = false
     if not frame then build() end
     frame.text:SetText(options.text or "")
     frame.text:SetJustifyH("CENTER")
@@ -193,7 +173,7 @@ function Popup.Show(options)
         button:SetText(spec.text)
         shown[#shown + 1] = button
     end
-    -- The buttons in a centered row at the bottom, as the game's popups have them.
+    -- The buttons in a centered row at the bottom, as in the game's popups.
     local gap = 10
     local rowWidth = #shown * Popup.BUTTON_WIDTH + (#shown - 1) * gap
     for _, button in ipairs(shown) do

@@ -1,9 +1,6 @@
--- One bag: a button on the minimap's edge, styled like the addon buttons
--- there with the look picked for it (LOOKS), and the panel it opens with the addon buttons put in it (Members).
--- Click the bag to open or close its panel; a click anywhere else closes it,
--- and only one panel is open at a time. It shows only while one of its
--- buttons is shown; Placement.lua lines the shown bags up on a side of the map.
--- Drag a bag to take it out of the line and put it anywhere around the map.
+-- One bag: a minimap-edge button (look from LOOKS) and the panel of addon
+-- buttons it opens; one panel open at a time, a click elsewhere closes it.
+-- Shown only while a button in it is; dragging takes it out of the line.
 local _, addon = ...
 local Bag = {
     BUTTON_SIZE = 31,

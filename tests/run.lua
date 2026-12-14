@@ -1,4 +1,4 @@
--- Minimap Bags with stand-ins for the game. From the repo root: luajit tests/run.lua
+-- Minimap Bags with game stand-ins. From the repo root: luajit tests/run.lua
 local failures = 0
 local function check(condition, message)
     if condition then print("ok   " .. message) else failures = failures + 1; print("FAIL " .. message) end
@@ -97,7 +97,7 @@ local function frame(objectType, name, parent)
         return relativeX + (point[4] or 0), relativeY + (point[5] or 0)
     end
     function fake:GetEffectiveScale() return 1 end
-    -- A fixed strata or level is modeled as one SetFrameStrata/SetFrameLevel can't change.
+    -- A fixed strata or level: SetFrameStrata/SetFrameLevel can't change it.
     function fake:SetFrameStrata(strata) if not self.fixedStrata then self.strata = strata end end
     function fake:GetFrameStrata() return self.strata end
     function fake:SetFrameLevel(level) if not self.fixedLevel then self.level = level end end
@@ -160,9 +160,9 @@ GameTooltip.SetOwner, GameTooltip.AddLine = function() end, function() end
 GRAY_FONT_COLOR = { GetRGB = function() return 0.5, 0.5, 0.5 end }
 CANCEL = "Cancel"
 InCombatLockdown = function() return false end
--- The game's secure wrap: its snippet runs before the button's own click, in a
--- fight too (the popup's buttons are protected); owner:ClearBindings() lets the
--- header's override bindings go (clearWrapOwnerBindings, set by the controller test).
+-- The game's secure wrap: its snippet runs before the button's click, in a
+-- fight too (protected buttons); owner:ClearBindings() lets the header's
+-- override bindings go (clearWrapOwnerBindings, set by the controller test).
 local clearWrapOwnerBindings = function() end
 SecureHandlerWrapScript = function(button, script, _, preBody)
     local ownScript = button.scripts[script]
@@ -199,7 +199,7 @@ SettingsInbound = { RepairDisplay = function() repairs = repairs + 1 end }
 SettingsPanel = frame("Frame", "SettingsPanel", UIParent)
 function SettingsPanel:SetCurrentLayout(layout) self.currentLayout = layout end
 function SettingsPanel:GetCurrentLayout() return self.currentLayout end
--- The game calls it when a setting changes on the open page, then refreshes the page.
+-- The game calls it when a setting changes on the open page, then refreshes.
 function SettingsPanel:CheckApplyButton() end
 local registeredSettings = {}
 MinimalSliderWithSteppersMixin = { Label = { Right = "Right" } }
@@ -213,7 +213,8 @@ Settings = {
     end,
     RegisterAddOnSetting = function(_, variable, key, settingsTable, _, name, default)
         local setting = { variable = variable, name = name, default = default }
-        if settingsTable[key] == nil then settingsTable[key] = default end    -- as the game does
+        -- as the game does
+        if settingsTable[key] == nil then settingsTable[key] = default end
         function setting:SetValue(value)
             settingsTable[key] = value
             if valueCallbacks[variable] then valueCallbacks[variable](setting, value) end
@@ -274,7 +275,7 @@ local secureButton = addonButton("SecureAddonButton"); secureButton.protected = 
 local addon = {}
 for line in io.lines("MinimapBags.toc") do
     line = line:gsub("\r", ""):gsub("\\", "/")
-    -- Debug.lua is never in the release (do-not-package): only the shipped files.
+    -- Debug.lua is never in the release (do-not-package): only shipped files.
     if line:match("%.lua$") and line ~= "Code/Debug.lua" then assert(loadfile(line))("MinimapBags", addon) end
 end
 fireEvent("ADDON_LOADED", "MinimapBags")
@@ -361,7 +362,7 @@ check(bag1.panel.title:GetText() == "Bag 1", "the panel's title is the bag's nam
 registeredSettings.MinimapBags_StoryModeMinimapButton:SetValue(1)
 registeredSettings.MinimapBags_GoldGoalMinimapButton:SetValue(1)
 registeredSettings.MinimapBags_LateAddonButton:SetValue(1)
--- Name order: BugSack, GoldGoal, LateAddon, Story Mode; cells as big as the largest (42) plus 2.
+-- Name order: BugSack, GoldGoal, LateAddon, Story Mode; cells: largest (42)+2.
 local cell = 44
 check(bugSack.points[1][4] == 8 + cell / 2 and goldGoal.points[1][4] == 8 + 1.5 * cell, "a row in name order")
 check(storyMode.points[1][4] == 8 + 3.5 * cell and storyMode.points[1][5] == -(8 + 18 + cell / 2), "four per row")
