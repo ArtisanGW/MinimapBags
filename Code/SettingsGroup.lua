@@ -1,6 +1,6 @@
--- Our addons of one system (toc Category) share one Options > AddOns row, kept
--- in global ArtisanSettingsGroups. Instead of RegisterVerticalLayoutCategory:
---   local category, layout = addonTable.SettingsGroup.Register(system, name)
+-- Our addons of one system (.toc Category minus "Unreleased") share one row in
+-- Options > AddOns, with an Open button per addon. Register(system, title)
+-- replaces Settings.Register*Category; global ArtisanSettingsGroups is shared.
 
 local _, addonTable = ...
 
@@ -21,7 +21,7 @@ function SettingsGroup.Register(groupName, pageName)
     Settings.RegisterInitializer(group.category, CreateSettingsButtonInitializer(pageName, "Open",
         function() Settings.OpenToCategory(categoryID) end, nil, false))
 
-    -- Registered once it has a page in it, so the list draws the row's +.
+    -- Registered once it has a page, so the list draws the row with its +.
     if isNewGroup then Settings.RegisterAddOnCategory(group.category) end
     return category, layout
 end
